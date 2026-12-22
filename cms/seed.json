@@ -1,0 +1,726 @@
+{
+  "products": [
+    {
+      "code": "acer",
+      "name": "Wagon R Brake Pads",
+      "manufacturer": "Acer Premium Ceramic",
+      "make": "Suzuki",
+      "model": "Wagon R",
+      "category": "Brake Pads",
+      "price": 3850,
+      "stock": 12
+    },
+    {
+      "code": "mk",
+      "name": "Wagon R Brake Pads",
+      "manufacturer": "MK Kashiyama",
+      "make": "Suzuki",
+      "model": "Wagon R",
+      "category": "Brake Pads",
+      "price": 5100,
+      "stock": 3
+    },
+    {
+      "code": "sml",
+      "name": "Wagon R Brake Pads",
+      "manufacturer": "SML",
+      "make": "Suzuki",
+      "model": "Wagon R",
+      "category": "Brake Pads",
+      "price": 2950,
+      "stock": 0
+    },
+    {
+      "code": "alto",
+      "name": "Alto 660cc Brake Discs",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Alto 660cc",
+      "category": "Brake Discs",
+      "price": 6450,
+      "stock": 10
+    },
+    {
+      "code": "civic",
+      "name": "Civic Reborn Brake Discs",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "Civic Reborn",
+      "category": "Brake Discs",
+      "price": 8250,
+      "stock": 10
+    },
+    {
+      "code": "spark-plugs",
+      "name": "Suzuki Spark Plugs",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "",
+      "category": "Spark Plugs",
+      "price": 1450,
+      "stock": 10
+    },
+    {
+      "code": "wheel-bearings",
+      "name": "Wheel Bearings",
+      "manufacturer": "",
+      "make": "",
+      "model": "",
+      "category": "Bearings",
+      "price": 3350,
+      "stock": 10
+    },
+    {
+      "code": "engine-oil",
+      "name": "Engine Oil",
+      "manufacturer": "",
+      "make": "",
+      "model": "",
+      "category": "Engine Oils",
+      "price": 4700,
+      "stock": 10
+    },
+    {
+      "code": "demo-alto-front-brake-pads",
+      "name": "Alto 660cc Front Brake Pads",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Alto 660cc",
+      "category": "Brake Pads",
+      "price": 4300,
+      "stock": 10
+    },
+    {
+      "code": "demo-alto-rear-brake-pads",
+      "name": "Alto 660cc Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Alto 660cc",
+      "category": "Brake Pads",
+      "price": 2900,
+      "stock": 10
+    },
+    {
+      "code": "demo-cultus-front-brake-pads",
+      "name": "Cultus Front Brake Pads",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Cultus",
+      "category": "Brake Pads",
+      "price": 3075,
+      "stock": 10
+    },
+    {
+      "code": "demo-cultus-rear-brake-pads",
+      "name": "Cultus Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Cultus",
+      "category": "Brake Pads",
+      "price": 3250,
+      "stock": 10
+    },
+    {
+      "code": "demo-swift-front-brake-pads",
+      "name": "Swift Front Brake Pads",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Swift",
+      "category": "Brake Pads",
+      "price": 3425,
+      "stock": 10
+    },
+    {
+      "code": "demo-swift-rear-brake-pads",
+      "name": "Swift Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Swift",
+      "category": "Brake Pads",
+      "price": 3600,
+      "stock": 10
+    },
+    {
+      "code": "demo-civic-reborn-front-brake-pads",
+      "name": "Civic Reborn Front Brake Pads",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "Civic Reborn",
+      "category": "Brake Pads",
+      "price": 3775,
+      "stock": 10
+    },
+    {
+      "code": "demo-civic-reborn-rear-brake-pads",
+      "name": "Civic Reborn Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "Civic Reborn",
+      "category": "Brake Pads",
+      "price": 3950,
+      "stock": 10
+    },
+    {
+      "code": "demo-civic-rebirth-front-brake-pads",
+      "name": "Civic Rebirth Front Brake Pads",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "Civic Rebirth",
+      "category": "Brake Pads",
+      "price": 4125,
+      "stock": 10
+    },
+    {
+      "code": "demo-civic-rebirth-rear-brake-pads",
+      "name": "Civic Rebirth Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "Civic Rebirth",
+      "category": "Brake Pads",
+      "price": 4300,
+      "stock": 10
+    },
+    {
+      "code": "demo-city-front-brake-pads",
+      "name": "City Front Brake Pads",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "City",
+      "category": "Brake Pads",
+      "price": 2900,
+      "stock": 10
+    },
+    {
+      "code": "demo-city-rear-brake-pads",
+      "name": "City Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "City",
+      "category": "Brake Pads",
+      "price": 3075,
+      "stock": 10
+    },
+    {
+      "code": "demo-corolla-front-brake-pads",
+      "name": "Corolla Front Brake Pads",
+      "manufacturer": "",
+      "make": "Toyota",
+      "model": "Corolla",
+      "category": "Brake Pads",
+      "price": 3250,
+      "stock": 10
+    },
+    {
+      "code": "demo-corolla-rear-brake-pads",
+      "name": "Corolla Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Toyota",
+      "model": "Corolla",
+      "category": "Brake Pads",
+      "price": 3425,
+      "stock": 10
+    },
+    {
+      "code": "demo-yaris-front-brake-pads",
+      "name": "Yaris Front Brake Pads",
+      "manufacturer": "",
+      "make": "Toyota",
+      "model": "Yaris",
+      "category": "Brake Pads",
+      "price": 3600,
+      "stock": 10
+    },
+    {
+      "code": "demo-yaris-rear-brake-pads",
+      "name": "Yaris Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Toyota",
+      "model": "Yaris",
+      "category": "Brake Pads",
+      "price": 3775,
+      "stock": 10
+    },
+    {
+      "code": "demo-sportage-front-brake-pads",
+      "name": "Sportage Front Brake Pads",
+      "manufacturer": "",
+      "make": "Kia",
+      "model": "Sportage",
+      "category": "Brake Pads",
+      "price": 3950,
+      "stock": 10
+    },
+    {
+      "code": "demo-sportage-rear-brake-pads",
+      "name": "Sportage Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Kia",
+      "model": "Sportage",
+      "category": "Brake Pads",
+      "price": 4125,
+      "stock": 10
+    },
+    {
+      "code": "demo-tucson-front-brake-pads",
+      "name": "Tucson Front Brake Pads",
+      "manufacturer": "",
+      "make": "Hyundai",
+      "model": "Tucson",
+      "category": "Brake Pads",
+      "price": 4300,
+      "stock": 10
+    },
+    {
+      "code": "demo-tucson-rear-brake-pads",
+      "name": "Tucson Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Hyundai",
+      "model": "Tucson",
+      "category": "Brake Pads",
+      "price": 2900,
+      "stock": 10
+    },
+    {
+      "code": "demo-hs-front-brake-pads",
+      "name": "HS Front Brake Pads",
+      "manufacturer": "",
+      "make": "MG",
+      "model": "HS",
+      "category": "Brake Pads",
+      "price": 3075,
+      "stock": 10
+    },
+    {
+      "code": "demo-hs-rear-brake-pads",
+      "name": "HS Rear Brake Pads",
+      "manufacturer": "",
+      "make": "MG",
+      "model": "HS",
+      "category": "Brake Pads",
+      "price": 3250,
+      "stock": 10
+    },
+    {
+      "code": "demo-wagon-r-rear-pads",
+      "name": "Wagon R Rear Brake Pads",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Wagon R",
+      "category": "Brake Pads",
+      "price": 3425,
+      "stock": 10
+    },
+    {
+      "code": "demo-corolla-discs",
+      "name": "Corolla Brake Discs",
+      "manufacturer": "",
+      "make": "Toyota",
+      "model": "Corolla",
+      "category": "Brake Discs",
+      "price": 6800,
+      "stock": 10
+    },
+    {
+      "code": "demo-city-discs",
+      "name": "City Brake Discs",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "City",
+      "category": "Brake Discs",
+      "price": 6975,
+      "stock": 10
+    },
+    {
+      "code": "demo-wagon-r-hub-bearing",
+      "name": "Wagon R Hub Bearing",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Wagon R",
+      "category": "Bearings",
+      "price": 4250,
+      "stock": 10
+    },
+    {
+      "code": "demo-corolla-wheel-bearing",
+      "name": "Corolla Wheel Bearing",
+      "manufacturer": "",
+      "make": "Toyota",
+      "model": "Corolla",
+      "category": "Bearings",
+      "price": 4425,
+      "stock": 10
+    },
+    {
+      "code": "demo-city-spark-plugs",
+      "name": "City Spark Plugs",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "City",
+      "category": "Spark Plugs",
+      "price": 2600,
+      "stock": 10
+    },
+    {
+      "code": "demo-swift-spark-plugs",
+      "name": "Swift Spark Plugs",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Swift",
+      "category": "Spark Plugs",
+      "price": 1200,
+      "stock": 10
+    },
+    {
+      "code": "demo-engine-oil-1l",
+      "name": "Engine Oil (1 L)",
+      "manufacturer": "",
+      "make": "",
+      "model": "",
+      "category": "Engine Oils",
+      "price": 2275,
+      "stock": 10
+    },
+    {
+      "code": "demo-engine-oil-4l",
+      "name": "Engine Oil (4 L)",
+      "manufacturer": "",
+      "make": "",
+      "model": "",
+      "category": "Engine Oils",
+      "price": 2450,
+      "stock": 10
+    },
+    {
+      "code": "demo-alto-headlamp",
+      "name": "Alto 660cc Headlamp",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Alto 660cc",
+      "category": "Lighting",
+      "price": 5425,
+      "stock": 10
+    },
+    {
+      "code": "demo-corolla-tail-lamp",
+      "name": "Corolla Tail Lamp",
+      "manufacturer": "",
+      "make": "Toyota",
+      "model": "Corolla",
+      "category": "Lighting",
+      "price": 5600,
+      "stock": 10
+    },
+    {
+      "code": "demo-swift-cv-joint",
+      "name": "Swift Outer CV Joint",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Swift",
+      "category": "Axle & CV Joints",
+      "price": 4625,
+      "stock": 10
+    },
+    {
+      "code": "demo-city-cv-boot",
+      "name": "City CV Joint Boot",
+      "manufacturer": "",
+      "make": "Honda",
+      "model": "City",
+      "category": "Axle & CV Joints",
+      "price": 4800,
+      "stock": 10
+    },
+    {
+      "code": "demo-cultus-wheel-cover",
+      "name": "Cultus Wheel Cover",
+      "manufacturer": "",
+      "make": "Suzuki",
+      "model": "Cultus",
+      "category": "Wheel Accessories",
+      "price": 2775,
+      "stock": 10
+    },
+    {
+      "code": "demo-yaris-wheel-cover",
+      "name": "Yaris Wheel Cover",
+      "manufacturer": "",
+      "make": "Toyota",
+      "model": "Yaris",
+      "category": "Wheel Accessories",
+      "price": 2950,
+      "stock": 10
+    }
+  ],
+  "blogs": [
+    {
+      "topic": "Fitment",
+      "image": "replacement-parts-banner.webp",
+      "title": "How to find your part number",
+      "intro": "Use the old part or its box to identify the replacement.",
+      "code": "find-part-number",
+      "body": "Look for the manufacturer number on the original packaging, body or label. Copy the digits, letters and separators exactly.\n\nWhen you contact the shop, include a clear photo of the number and share the vehicle make, model, year and engine if known.\n\nConfirm which option fits before ordering, especially when several parts are listed under one model."
+    },
+    {
+      "topic": "Brakes",
+      "image": "sample-brake-pads.webp",
+      "title": "How to compare Wagon R brake pad options",
+      "intro": "Compare manufacturer, part number and fitment before choosing.",
+      "code": "compare-wagon-r-pads",
+      "body": "Start with the model year and axle position. Keep the original part number handy if available.\n\nCheck each manufacturer option separately. Ask the shop for its confirmed part number, price and availability before placing an order."
+    },
+    {
+      "topic": "Ignition",
+      "image": "category-spark-plugs.webp",
+      "title": "What to check before buying spark plugs",
+      "intro": "Use your engine details and the original plug number to narrow the options.",
+      "code": "check-spark-plug-fitment",
+      "body": "Note the vehicle make, model, year and engine code if available. Cars with the same model name may have different engines.\n\nAsk the shop to match the plug to the vehicle manufacturer's specification or the verified part number before you order."
+    },
+    {
+      "topic": "Bearings",
+      "image": "category-bearings.webp",
+      "title": "How to match a wheel bearing",
+      "intro": "Give the parts counter the details it needs to check the bearing.",
+      "code": "match-wheel-bearing",
+      "body": "Tell the shop the vehicle year and whether you need the front or rear bearing. Share the original part number or a packaging photo if available.\n\nAsk whether the replacement is listed as a bearing or a complete hub assembly, and confirm the exact fitment and availability."
+    }
+  ],
+  "departments": [
+    {
+      "code": "brake-pads",
+      "name": "Brake Pads",
+      "label": "Brake Pads",
+      "image": "sample-brake-pads.webp"
+    },
+    {
+      "code": "brake-discs",
+      "name": "Brake Discs",
+      "label": "Brake Discs",
+      "image": "category-brake-discs.webp"
+    },
+    {
+      "code": "bearings",
+      "name": "Bearings",
+      "label": "Bearings",
+      "image": "category-bearings.webp"
+    },
+    {
+      "code": "spark-plugs",
+      "name": "Spark Plugs",
+      "label": "Spark Plugs",
+      "image": "category-spark-plugs.webp"
+    },
+    {
+      "code": "engine-oils",
+      "name": "Engine Oils",
+      "label": "Engine Oils",
+      "image": "category-engine-oil.webp"
+    },
+    {
+      "code": "lighting",
+      "name": "Lighting",
+      "label": "Head Lights",
+      "image": "category-headlights.webp"
+    },
+    {
+      "code": "axle-cv-joints",
+      "name": "Axle & CV Joints",
+      "label": "CV Joints",
+      "image": "category-cv-joint.webp"
+    },
+    {
+      "code": "break-shoe",
+      "name": "Break Shoe",
+      "label": "Break Shoe",
+      "image": "category-brake-shoes.webp"
+    },
+    {
+      "code": "back-lights",
+      "name": "Back Lights",
+      "label": "Back Lights",
+      "image": "category-tail-light.webp"
+    },
+    {
+      "code": "break-master-cylinder",
+      "name": "Break Master Cylinder",
+      "label": "Break Master Cylinder",
+      "image": "category-master-cylinder.webp"
+    },
+    {
+      "code": "wheel-cylinder",
+      "name": "Wheel Cylinder",
+      "label": "Wheel Cylinder",
+      "image": "category-wheel-cylinder.webp"
+    },
+    {
+      "code": "ball-joints",
+      "name": "Ball Joints",
+      "label": "Ball Joints",
+      "image": "category-ball-joint.webp"
+    },
+    {
+      "code": "tie-rod-end",
+      "name": "Tie Rod End",
+      "label": "Tie Rod End",
+      "image": "category-tie-rod.webp"
+    },
+    {
+      "code": "stabilizer-z-links",
+      "name": "Stabilizer Z-Links",
+      "label": "Stabilizer Z-Links",
+      "image": "category-stabilizer-link.webp"
+    },
+    {
+      "code": "wheel-hubs",
+      "name": "Wheel Hubs",
+      "label": "Wheel Hubs",
+      "image": "category-wheel-hub.webp"
+    }
+  ],
+  "policies": [
+    {
+      "code": "shipping",
+      "title": "Shipping Policy",
+      "intro": "Ordering for delivery or collecting in Lahore? Here is what to confirm before you pay.",
+      "sections": [
+        {
+          "heading": "Get a delivery quote",
+          "body": "Send the part number, quantity, city, country and postal code to the shop. A brake pad set and a pair of brake discs can cost different amounts to ship. Ask for the total including carriage before confirming your order."
+        },
+        {
+          "heading": "Dispatch and arrival",
+          "body": "Ask for both the expected dispatch date and the courier’s delivery estimate. Dispatch depends on stock and the agreed payment method. If your parcel is late, quote your order reference when asking for a tracking update."
+        },
+        {
+          "heading": "Pickup in Lahore",
+          "body": "For collection, contact Suzuki Auto Centre (Butt Brothers), near Bijli Ghar, Sabzazar, Multan Road, Lahore. Wait for confirmation that the part is ready and agree a collection time before travelling."
+        },
+        {
+          "heading": "Orders outside Pakistan",
+          "body": "Contact the shop before ordering. Availability depends on the part, destination and carrier. Ask which charges the quote covers and check any import duties, taxes or clearance charges payable at destination."
+        },
+        {
+          "heading": "When your parcel arrives",
+          "body": "Check the quantity, part number and packaging. If something is missing or damaged, keep the packaging and contact the shop with your order reference. Photos of the label and damage can help identify the parcel."
+        }
+      ]
+    },
+    {
+      "code": "returns",
+      "title": "Return & Refund Policy",
+      "intro": "If the wrong part arrives, a component is damaged or the fit looks wrong, contact us before installation or sending it back.",
+      "sections": [
+        {
+          "heading": "Wrong, damaged or faulty parts",
+          "body": "Call or WhatsApp +92 323 8049787 with your order reference or receipt, the part number and a description of the problem. Include photos if available. If a fault appears after fitting, tell us when it appeared and what your mechanic found."
+        },
+        {
+          "heading": "When a part does not fit",
+          "body": "Compare the number on the box and the part with the number ordered. Send your vehicle model, year and variant so we can check the match. Stop installation if a fixing point, connector or dimension differs."
+        },
+        {
+          "heading": "Changed your mind or ordered the wrong item?",
+          "body": "Ask about eligibility, the return window and any carriage charge before purchasing. Keep unused parts, accessories and packaging together while the shop checks the conditions for your item."
+        },
+        {
+          "heading": "Arranging a return",
+          "body": "Contact the shop for the correct return address, packing instructions and who will cover carriage. Include your order reference and keep the courier receipt. For a counter return, agree a visit time first."
+        },
+        {
+          "heading": "Exchange or refund",
+          "body": "The shop will review the issue and explain the available remedy. Before sending a part back, ask for written confirmation of the proposed exchange or refund, any shipping adjustment, the payment method and expected timing. Your rights under applicable consumer law still apply."
+        }
+      ]
+    },
+    {
+      "code": "terms",
+      "title": "Terms & Conditions",
+      "intro": "These terms cover product enquiries and order requests made through the Suzuki Auto Centre (Butt Brothers) website.",
+      "sections": [
+        {
+          "heading": "Placing an order",
+          "body": "Review the part number, manufacturer, quantity and delivery or pickup details before sending a request. The shop checks stock and confirms the final price, fulfilment details and payment arrangements. Keep that confirmation with your receipt."
+        },
+        {
+          "heading": "Prices and payment",
+          "body": "Storefront prices are displayed in Pakistani rupees. Products marked as samples carry test prices. Confirm the amount payable, including any carriage, directly with the shop before paying."
+        },
+        {
+          "heading": "Vehicle compatibility",
+          "body": "The same model can use different parts depending on year, engine, trim and axle position. Share those details or the original part number when requesting a fitment check. Have a qualified mechanic verify safety-critical components before installation."
+        },
+        {
+          "heading": "Changes and cancellations",
+          "body": "If your address, quantity or choice of part changes, contact the shop with your reference as soon as possible. The available options depend on whether the order has been packed, dispatched or collected."
+        },
+        {
+          "heading": "Problems with an order",
+          "body": "The Shipping Policy explains delivery and pickup. The Return & Refund Policy explains what to do if an item is damaged, incorrect or faulty. For unresolved issues, contact the Lahore shop with your receipt. Applicable consumer rights continue to apply."
+        }
+      ]
+    },
+    {
+      "code": "privacy",
+      "title": "Privacy Policy",
+      "intro": "This page explains what Suzuki Auto Centre (Butt Brothers) receives when you ask about a part, request an order or contact the shop.",
+      "sections": [
+        {
+          "heading": "Order and vehicle details",
+          "body": "An order request records your name, phone number, selected items, quantities, fulfilment choice and any destination or vehicle details you provide. Shop staff use this record to check compatibility, prepare a quote, arrange fulfilment and help with the order afterwards."
+        },
+        {
+          "heading": "Messages and service providers",
+          "body": "The contact form collects your name, email and message for the shop’s private enquiry inbox. When email delivery is enabled, Resend processes the message for delivery to the shop. If you choose WhatsApp, your message and phone number are handled through WhatsApp. A courier may receive contact and address details needed for delivery."
+        },
+        {
+          "heading": "Cart storage and maps",
+          "body": "The storefront uses your browser’s session storage for the cart and the latest order-request summary. Clearing site data removes those local copies. The contact page also embeds Google Maps. Loading the map connects your browser to Google and can share technical information such as your IP address."
+        },
+        {
+          "heading": "Order records and requests",
+          "body": "Clearing the cart leaves the shop’s submitted order record intact. To ask what information the shop holds, correct your contact details or request deletion, call or WhatsApp +92 323 8049787 with your order reference. Some records may need to be kept for accounting, disputes or legal obligations."
+        },
+        {
+          "heading": "What to include in an enquiry",
+          "body": "A vehicle variant, part number or close-up photo of the component is usually enough for a fitment enquiry. Keep payment card details, passwords and identity documents out of order notes and messages."
+        },
+        {
+          "heading": "Customer accounts and tracking",
+          "body": "When you register we store your name, email and a protected password hash. A session cookie keeps you signed in for up to seven days. Signed-in orders appear in your account. To check a guest order, enter its reference and checkout phone number. Keep both private."
+        }
+      ]
+    }
+  ],
+  "banners": [
+    {
+      "code": "parts",
+      "label": "Vehicle parts",
+      "title": "Parts for your vehicle.",
+      "text": "Browse replacement parts for Suzuki, Toyota, Honda and more.",
+      "action": "Find parts by vehicle",
+      "href": "#vehicle-finder",
+      "image": "replacement-parts-banner.webp",
+      "type": "parts"
+    },
+    {
+      "code": "braking",
+      "label": "Brakes",
+      "title": "Brake pads and discs.",
+      "text": "Browse braking parts and compare Acer, MK Kashiyama and SML options for Wagon R.",
+      "action": "Shop brake parts",
+      "href": "#category?category=Brake%20Pads",
+      "image": "sample-brake-pads.webp",
+      "type": "braking"
+    },
+    {
+      "code": "service",
+      "label": "Service and maintenance",
+      "title": "Engine oils and service parts.",
+      "text": "Browse lubricants and replacement parts for routine maintenance.",
+      "action": "Shop engine oils",
+      "href": "#category?category=Engine%20Oils",
+      "image": "category-engine-oil.webp",
+      "type": "service"
+    }
+  ]
+}
