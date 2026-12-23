@@ -226,40 +226,95 @@ const askBar = (
 function productVehicle(item) {
   return [item[3], item[4]].filter(Boolean).join(" ");
 }
-const vehicleLine = (item) =>
-  productVehicle(item)
-    ? "For " + escapeHtml(productVehicle(item))
-    : "Confirm your car with the shop";
 const stockLine = (item) => {
   const stock = stockQuantity(item[0]);
   if (!stock) return "Sold out";
   return stock < 5 ? "Only " + plural(stock, "piece") + " left" : "In stock";
 };
-// What sets one listing apart from another with the same name.
-const optionName = (item) =>
-  item[2] ||
-  (item[4] ? item[1].replace(item[4] + " ", "") : "") ||
-  categoryLabel(item[5]);
-const sampleTag = (item) =>
-  isVerified(item) ? "" : '<span class="tag">Sample listing</span>';
 const productHref = (item) => "/product/" + productSlug(item);
+
+// The buyer's car is chosen once, kept on this device, and used on every page.
+const carKey = "sac-car";
+function savedCar() {
+  try {
+    const car = JSON.parse(localStorage.getItem(carKey) || "null");
+    return car && Object.hasOwn(makes, car.make) ? car : null;
+  } catch {
+    return null;
+  }
+}
+function saveCar(car) {
+  sessionStorage.setItem("shop-vehicle", car ? carName(car) : "");
+  try {
+    if (car) localStorage.setItem(carKey, JSON.stringify(car));
+    else localStorage.removeItem(carKey);
+  } catch {
+    // Private windows can refuse storage. The page still works without it.
+  }
+  updateCarButton();
+}
+const carName = ({ make = "", model = "" }) =>
+  model.startsWith(make) ? model || make : make + " " + model;
+const carHref = ({ make, model }) =>
+  model
+    ? `/vehicles/${slugOf(make)}/${slugOf(model)}`
+    : "/catalog?make=" + encodeURIComponent(make);
+// 2: listed for this car. 1: not tied to one model. 0: listed for another car.
+function carFit(item, { make = "", model = "" }) {
+  if (item[4] || (item[3] && !model))
+    return (!make || item[3] === make) && matchesModel(item, model) ? 2 : 0;
+  return !item[3] || !make || item[3] === make ? 1 : 0;
+}
 
 function tile(item, extra = "") {
   const art = productPhoto(item);
   return `<a class="tile ${extra}" href="${productHref(item)}" tabindex="-1" aria-hidden="true">${
     art ? picture(art) : '<span class="no-photo">Shop photo pending</span>'
-  }${sampleTag(item)}</a>`;
+  }</a>`;
 }
-function addButton(item, style = "red") {
-  const sold = !stockQuantity(item[0]);
-  return `<button type="button" class="btn small ${sold ? "sold" : style}" data-add="${escapeHtml(item[0])}" data-style="${style}" data-name="${escapeHtml(item[1] + (item[2] ? ", " + item[2] : ""))}"${sold ? " disabled" : ""}>${sold ? "Sold out" : "Add"}</button>`;
+// "Add" turns into a quantity control once the part is in the cart.
+function adderBody(item, quantity) {
+  const id = escapeHtml(item[0]);
+  const name = escapeHtml(item[1] + (item[2] ? ", " + item[2] : ""));
+  const stock = stockQuantity(item[0]);
+  if (!stock) return '<span class="btn small sold">Sold out</span>';
+  if (!quantity)
+    return `<button type="button" class="btn small dark" data-add="${id}" aria-label="Add to cart: ${name}">Add</button>`;
+  return `<span class="stepper" role="group" aria-label="Quantity, ${name}">
+    <button type="button" data-adjust="${id}" data-to="${quantity - 1}" aria-label="One less">&minus;</button><span>${quantity}</span>
+    <button type="button" data-adjust="${id}" data-to="${quantity + 1}" aria-label="One more"${quantity >= stock ? " disabled" : ""}>+</button></span>`;
 }
-const miniCard = (item) =>
-  `<article class="mini">${tile(item)}
-    <h3><a href="${productHref(item)}">${escapeHtml(item[1])}</a></h3>
-    <p>${escapeHtml(item[2] || categoryLabel(item[5]))} · ${stockLine(item)}</p>
-    <div class="mini-end"><strong>${pkr.format(unitPrice(item))}</strong>${addButton(item)}</div>
-  </article>`;
+function adder(item) {
+  const quantity = getCart()[item[0]] || 0;
+  return `<div class="adder" data-adder="${escapeHtml(item[0])}" data-count="${quantity}">${adderBody(item, quantity)}</div>`;
+}
+// One card for every list. The same part from several makers shares a card.
+function card(group, level = "h3") {
+  const [first] = group;
+  const stocked = group.filter((item) => stockQuantity(item[0]));
+  const several = group.length > 1;
+  const stock = stockQuantity(first[0]);
+  const note = several
+    ? plural(group.length, "maker") + " to choose from"
+    : productVehicle(first)
+      ? "For " + productVehicle(first)
+      : "Confirm your car with the shop";
+  return `<article class="card">${tile(first)}
+    <${level}><a href="${productHref(first)}">${escapeHtml(first[1])}</a></${level}>
+    <p>${escapeHtml(note)}</p>
+    ${!several && stock && stock < 5 ? `<p class="low">${stockLine(first)}</p>` : ""}
+    <div class="card-end"><strong>${several ? "<small>From</small> " : ""}${pkr.format(lowestPrice(group))}</strong>${
+      several
+        ? `<a class="btn small outline" href="${productHref(stocked[0] ?? first)}" aria-label="Choose a maker: ${escapeHtml(first[1])}">Choose</a>`
+        : adder(first)
+    }</div></article>`;
+}
+const cardGrid = (groups, level, extra = "") =>
+  `<div class="card-grid ${extra}">${groups.map((group) => card(group, level)).join("")}</div>`;
+const sampleNote = (list) =>
+  list.some((item) => !isVerified(item))
+    ? '<p class="sample-note">Sample listings: photos, prices and stock are for testing.</p>'
+    : "";
 
 const policies = {
   shipping: [
@@ -419,17 +474,27 @@ function updateCartCount() {
     (sum, quantity) => sum + quantity,
     0,
   );
-  document.querySelector("[data-cart-count]").textContent = String(count);
-  for (const button of page.querySelectorAll("[data-add]:not(.sold)")) {
-    const added = Boolean(cart[button.dataset.add]);
-    button.textContent = added ? "In cart" : button.dataset.label || "Add";
-    button.classList.toggle("dark", added);
-    button.classList.toggle(button.dataset.style, !added);
-    button.setAttribute("aria-pressed", String(added));
-    button.setAttribute(
-      "aria-label",
-      (added ? "Remove from cart: " : "Add to cart: ") + button.dataset.name,
+  const badge = document.querySelector("[data-cart-count]");
+  badge.textContent = String(count);
+  badge.hidden = !count;
+  for (const box of page.querySelectorAll("[data-adder]")) {
+    const id = box.dataset.adder;
+    const quantity = cart[id] || 0;
+    if (String(quantity) === box.dataset.count) continue;
+    const pressed = box.contains(document.activeElement)
+      ? document.activeElement.getAttribute("aria-label")
+      : null;
+    box.dataset.count = String(quantity);
+    box.innerHTML = adderBody(
+      items.find((item) => item[0] === id),
+      quantity,
     );
+    if (pressed === null) continue;
+    const buttons = [...box.querySelectorAll("button:enabled")];
+    const same = buttons.find(
+      (button) => button.getAttribute("aria-label") === pressed,
+    );
+    (same ?? buttons.at(-1))?.focus();
   }
 }
 function orderLines() {
@@ -444,247 +509,117 @@ const orderTotal = (lines) =>
     0,
   );
 
-// Home page hero: a front brake that comes apart. Offsets are percentages of the stage.
-const brakeParts = [
-  {
-    key: "bearing",
-    category: "Bearings",
-    name: "Wheel bearing",
-    x: 12.6,
-    lead: "15cqi",
-    box: [6, 16, 13, 47],
-    layers: [["hero-bearing", 23.622, 8.13]],
-  },
-  {
-    key: "hub",
-    category: "Wheel Hubs",
-    name: "Wheel hub",
-    x: 25.6,
-    lead: "13cqi",
-    box: [19, 20, 13, 47],
-    layers: [["hero-hub", 21.757, 7.488]],
-  },
-  {
-    key: "disc",
-    category: "Brake Discs",
-    name: "Brake disc",
-    x: 46,
-    lead: "0px",
-    box: [32.4, 2, 26.6, 96],
-    layers: [["hero-disc", 0, 0]],
-  },
-  {
-    key: "pads",
-    category: "Brake Pads",
-    name: "Brake pads",
-    x: 64.4,
-    lead: "11cqi",
-    box: [56.8, 42, 15.4, 29],
-    layers: [
-      ["hero-pad-back", -19.648, -38.79],
-      ["hero-pad-front", -18.885, -38.732],
-    ],
-  },
-  {
-    key: "caliper",
-    category: "",
-    name: "Caliper",
-    x: 84,
-    lead: "2.4cqi",
-    box: [70, 44, 28, 49],
-    layers: [["hero-caliper", -37.257, -55.161]],
-  },
-];
-const hero = {
-  make: "Suzuki",
-  model: "Wagon R",
-  year: "",
-  part: "pads",
-  code: "",
-  open: true,
-  picked: false,
+// Home page: one film, one question, then the shop.
+const smallScreen = window.matchMedia("(max-width: 480px)");
+const filmIcons = {
+  pause: '<path d="M6 4v12M14 4v12"/>',
+  play: '<path d="M6 3.5v13l10-6.5z" fill="currentColor"/>',
 };
-function heroOffers(part) {
-  const list = items.filter(
-    (item) => item[5] === part.category && fitsYear(item, hero.year),
-  );
-  const exact = list.filter(
-    (item) => item[3] === hero.make && item[4] === hero.model,
-  );
-  if (exact.length) return { list: exact, exact: true };
-  return {
-    list: list.filter(
-      (item) => !item[4] && (!item[3] || item[3] === hero.make),
-    ),
-    exact: false,
-  };
+const filmIcon = (name) =>
+  `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">${filmIcons[name]}</svg>`;
+// People who ask for less motion or less data get the finished brake as a still.
+const filmWaits = () => calm.matches || Boolean(navigator.connection?.saveData);
+function heroFilm() {
+  const film = smallScreen.matches ? "brake-film-phone" : "brake-film";
+  const waits = filmWaits();
+  return `<div class="hero-film">
+    <video muted loop playsinline disablepictureinpicture tabindex="-1" aria-hidden="true" width="${smallScreen.matches ? 960 : 1600}" height="${smallScreen.matches ? 800 : 1000}"
+      poster="/assets/${film}${waits ? "-still" : ""}.webp" preload="${waits ? "none" : "auto"}"${waits ? "" : " autoplay"}>
+      <source src="/assets/${film}.webm" type="video/webm"><source src="/assets/${film}.mp4" type="video/mp4"></video>
+    <button type="button" class="film-button" data-film aria-label="${waits ? "Play the film" : "Pause the film"}">${filmIcon(waits ? "play" : "pause")}</button>
+  </div>`;
 }
-const heroSelects = () => `
-  <select name="make" aria-label="Make">${options(Object.keys(makes), hero.make, null)}</select>
-  <select name="model" aria-label="Model">${options(makes[hero.make] ?? [], hero.model, "Any model")}</select>
-  <select name="year" aria-label="Year">${options(yearList(), hero.year, "Year")}</select>`;
-const heroModel = () => modelLabels.get(hero.model) ?? hero.model;
+// The film is loaded once and moved into place each time the home page opens.
+let film = null;
+let filmStopped = false;
+const filmWatcher = new IntersectionObserver(([entry]) => {
+  const video = film.querySelector("video");
+  if (!entry.isIntersecting) video.pause();
+  else if (!filmStopped) video.play().catch(() => {});
+});
+function mountFilm() {
+  const slot = page.querySelector("[data-film-slot]");
+  if (!slot) return;
+  if (!film) {
+    slot.innerHTML = heroFilm();
+    film = slot.firstElementChild;
+    filmStopped = filmWaits();
+    filmWatcher.observe(film);
+    film.querySelector("video").addEventListener("error", filmFailed);
+  }
+  slot.replaceWith(film);
+}
+// If a browser cannot play one format, try the other, then keep the still.
+function filmFailed() {
+  const video = film.querySelector("video");
+  if (!video.error) return;
+  const next = [...video.querySelectorAll("source")].at(-1).src;
+  if (video.currentSrc === next) {
+    video.poster = video.poster.replace(/(-still)?\.webp$/, "-still.webp");
+    video.removeAttribute("src");
+    video.replaceChildren();
+    video.load();
+    film.querySelector(".film-button").hidden = true;
+    return;
+  }
+  video.src = next;
+  if (!filmStopped) video.play().catch(() => {});
+}
+function toggleFilm(button) {
+  const video = film.querySelector("video");
+  filmStopped = !video.paused;
+  if (filmStopped) video.pause();
+  else video.play().catch(() => {});
+  button.innerHTML = filmIcon(filmStopped ? "play" : "pause");
+  button.setAttribute(
+    "aria-label",
+    filmStopped ? "Play the film" : "Pause the film",
+  );
+}
 
 function heroSection() {
-  return `<section class="hero spot" aria-label="Find a part">
-    <div class="shell">
-      <h1>The exact part for your <span data-hero-model></span></h1>
-      <div class="hero-pick">
-        <p>Choose your car to see the parts we list for it, with every maker’s price side by side.</p>
-        <form class="hero-form" data-filter="vehicle" data-hero-form>
-          <div class="hero-car">${heroSelects()}</div>
-          <button class="btn red" data-hero-all></button>
-        </form>
-      </div>
-      <div class="brake">
-        <div class="brake-view">
-          <div class="brake-stage">
-            ${brakeParts
-              .map(
-                (
-                  part,
-                ) => `<div class="brake-part" data-brake-layer="${part.key}">
-              ${part.layers
-                .map(
-                  ([image, x, y]) =>
-                    `<img src="/assets/${image}.webp" alt="" style="--tx:${x}%;--ty:${y}%">`,
-                )
-                .join("")}
-              <button type="button" tabindex="-1" aria-hidden="true" data-brake="${part.key}" style="left:${part.box[0]}%;top:${part.box[1]}%;width:${part.box[2]}%;height:${part.box[3]}%"></button>
-            </div>`,
-              )
-              .join("")}
-            <img class="brake-whole" src="/assets/hero-assembled.webp" alt="">
-          </div>
-          <div class="brake-labels" role="group" aria-label="Front brake parts">
-            ${brakeParts
-              .map(
-                (part) =>
-                  `<button type="button" data-brake="${part.key}" style="left:${part.x}%;--h:${part.lead}"><strong>${part.name}</strong><span data-brake-price="${part.key}"></span></button>`,
-              )
-              .join("")}
-          </div>
-        </div>
-        <button type="button" class="btn ghost brake-toggle" data-brake-toggle></button>
-      </div>
-    </div>
-  </section>
-  <section class="pick-band" aria-label="Selected part">
-    <div class="shell"><div class="pick-panel" data-hero-panel></div></div>
+  const car = savedCar();
+  const count = car ? partsFor(car) : 0;
+  return `<section class="hero" aria-label="Find parts for your car">
+    <div class="shell"><div class="hero-copy">
+      ${
+        car
+          ? `<h1>Parts for your ${escapeHtml(carName(car))}</h1>
+        <p>We remember your car, so its parts always come first.</p>
+        <div data-film-slot></div>
+        <div class="row">${link(count ? "See " + plural(count, "part") : "See parts", carHref(car))}
+          <button type="button" class="btn ghost" data-choose-car>Change car</button></div>`
+          : `<h1>The right part for your car</h1>
+        <p>Choose your car to see its parts.</p>
+        <div data-film-slot></div>
+        <form class="finder" data-filter="vehicle" data-finder>
+          <label><span>Make</span><select name="make"><option value="">Choose</option>${Object.keys(
+            makes,
+          )
+            .map((make) => `<option>${escapeHtml(make)}</option>`)
+            .join("")}</select></label>
+          <label><span>Model</span><select name="model" disabled>${options([], "", "Choose")}</select></label>
+          <button class="btn red">Show parts</button>
+        </form>`
+      }
+      <p class="hero-note">We confirm the fit of every part before you pay.</p>
+    </div></div>
   </section>`;
 }
-function heroPanel(part) {
-  const { list, exact } = heroOffers(part);
-  const label = escapeHtml(heroModel() || hero.make);
-  const car = escapeHtml(
-    [hero.make, hero.model, hero.year].filter(Boolean).join(" "),
-  );
-  const heading = `<h2>${part.name}</h2>${urdu(part.category)}`;
-  if (!list.length)
-    return `<div aria-live="polite"><div class="pick-name">${heading}</div><p>For ${car}</p></div>
-      <p class="pick-none">We don’t have ${part.name.toLowerCase()} prices online for ${label} yet. Ask the parts counter for price and stock.</p>
-      <div class="pick-buy">${link("Ask on WhatsApp", whatsapp(`Assalam o Alaikum. Please check price and stock: ${part.name} for ${[hero.make, hero.model, hero.year].filter(Boolean).join(" ")}.`))}</div>`;
-  const shown = list.slice(0, 3);
-  const chosen =
-    list.find((item) => item[0] === hero.code && stockQuantity(item[0])) ??
-    shown.find((item) => stockQuantity(item[0])) ??
-    shown[0];
-  hero.code = chosen[0];
-  const more = list.length - shown.length;
-  return `<div aria-live="polite">
-      <div class="pick-name">${heading}</div>
-      <p>${exact ? "For " + car : escapeHtml(chosen[1]) + ", all makes"}</p>
-      <p class="muted">${more ? `<a href="/catalog?${new URLSearchParams({ make: hero.make, model: hero.model, category: part.category })}">See all ${list.length} options</a>` : "Confirm fitment with the shop"}</p>
-    </div>
-    <div class="pick-options" role="group" aria-label="Choose an option">
-      ${shown
-        .map((item) => {
-          const stock = stockQuantity(item[0]);
-          return `<button type="button" data-hero-option="${escapeHtml(item[0])}" aria-pressed="${item === chosen}"${stock ? "" : " disabled"}>
-          <span>${escapeHtml(optionName(item))}</span>
-          <strong>${stock ? pkr.format(unitPrice(item)) : "Sold out"}</strong></button>`;
-        })
-        .join("")}
-    </div>
-    <div class="pick-buy">
-      <button type="button" class="btn red" data-add="${escapeHtml(chosen[0])}" data-style="red" data-label="Add to cart" data-name="${escapeHtml(chosen[1] + (chosen[2] ? ", " + chosen[2] : ""))}"${stockQuantity(chosen[0]) ? "" : " disabled"}>Add to cart</button>
-      <a href="${productHref(chosen)}">Details and fitment</a>
-    </div>`;
-}
-function updateHero() {
-  const root = page.querySelector(".hero");
-  if (!root) return;
-  const current = brakeParts.find((part) => part.key === hero.part);
-  const model = heroModel() || hero.make;
-  root.querySelector("[data-hero-model]").textContent = model;
-  root.querySelector("[data-hero-all]").textContent =
-    "See all " + model + " parts";
-  const stage = root.querySelector(".brake-stage");
-  stage.classList.toggle("closed", !hero.open);
-  stage.classList.toggle("dimmed", hero.open && hero.picked);
-  stage.style.setProperty("--cx", hero.open ? current.x : 46);
-  const toggle = root.querySelector("[data-brake-toggle]");
-  toggle.textContent = hero.open ? "Put it together" : "Take it apart";
-  toggle.setAttribute("aria-pressed", String(!hero.open));
-  for (const part of brakeParts) {
-    const on = part.key === hero.part;
-    root
-      .querySelector(`[data-brake-layer="${part.key}"]`)
-      .classList.toggle("on", on);
-    root
-      .querySelector(`.brake-labels [data-brake="${part.key}"]`)
-      .setAttribute("aria-pressed", String(on));
-    const { list } = heroOffers(part);
-    const stocked = list.filter((item) => stockQuantity(item[0]));
-    const prices = (stocked.length ? stocked : list).map(unitPrice);
-    root.querySelector(`[data-brake-price="${part.key}"]`).textContent =
-      prices.length
-        ? (prices.length > 1 ? "from " : "") + pkr.format(Math.min(...prices))
-        : "Ask the shop";
-  }
-  page.querySelector("[data-hero-panel]").innerHTML = heroPanel(current);
-  updateCartCount();
-}
-function centreBrakeLabel(smooth) {
-  const strip = page.querySelector(".brake-labels");
-  const on = strip?.querySelector('[aria-pressed="true"]');
-  if (!on || strip.scrollWidth <= strip.clientWidth) return;
-  const button = on.getBoundingClientRect();
-  const box = strip.getBoundingClientRect();
-  strip.scrollTo({
-    left:
-      strip.scrollLeft +
-      button.left -
-      box.left -
-      (box.width - button.width) / 2,
-    behavior: smooth && !calm.matches ? "smooth" : "auto",
-  });
-}
 
-const popularTabs = ["Featured", "New arrivals", "Trending"];
-let popularTab = popularTabs[0];
-function popularItems() {
-  if (popularTab === "New arrivals")
-    return items.filter(productPhoto).slice(-8).reverse();
-  if (popularTab === "Trending")
-    return items
-      .slice(8)
-      .filter((item) => stockQuantity(item[0]) > 0)
-      .slice(0, 8);
-  return items.slice(0, 8);
-}
-function popularSection() {
-  const tabs = popularTabs.filter(
-    (name) => name !== "Trending" || items.length > 8,
-  );
-  return `<section class="band" aria-labelledby="popular-title"><div class="shell">
-    <div class="section-head"><h2 id="popular-title">Popular parts</h2>
-      <div class="switch" role="group" aria-label="Choose a list">${tabs.map((name) => `<button type="button" data-popular="${name}" aria-pressed="${name === popularTab}">${name}</button>`).join("")}</div>
-    </div>
-    <div class="mini-grid" data-popular-grid>${popularItems().map(miniCard).join("")}</div>
-    <p class="after-grid"><a href="/catalog">View the full catalog</a></p>
-  </div></section>`;
-}
+const logoMakes = ["Toyota", "Honda", "Suzuki", "Hyundai", "Kia", "MG"];
+const makeLogo = (make) =>
+  logoMakes.includes(make)
+    ? `<img src="/assets/brand-${make.toLowerCase()}.png" alt="" width="168" height="168">`
+    : "";
+const makeButtons = (names) =>
+  names
+    .map(
+      (make) =>
+        `<button type="button" data-choose-make="${escapeHtml(make)}">${makeLogo(make)}<span>${escapeHtml(make)}</span></button>`,
+    )
+    .join("");
+
 // Departments that already have products come first.
 const countIn = (name) => items.filter((item) => item[5] === name).length;
 const stockedFirst = () =>
@@ -694,78 +629,53 @@ const stockedFirst = () =>
 const categoryHref = (name) => "/category/" + slugOf(departmentName(name));
 function categoryTile(name) {
   const art = directoryPhotos[name] ?? categoryArt[name];
-  return `<a class="tile category-tile" href="${categoryHref(name)}" data-directory-name="${escapeHtml(departmentName(name))}">
-    ${art ? picture(art) : ""}
-    <span class="tile-label"><strong>${escapeHtml(departmentName(name))}</strong>${urdu(name)}</span></a>`;
+  const count = countIn(name);
+  return `<a class="category-tile" href="${categoryHref(name)}">
+    <span class="tile">${art ? picture(art) : ""}</span>
+    <span class="tile-label"><strong>${escapeHtml(departmentName(name))}</strong>${urdu(name)}</span>
+    <span class="tile-count">${count ? plural(count, "part") : "Ask the shop"}</span></a>`;
 }
 function makerGroup() {
   return groupListings(items).find(
     (group) => new Set(group.map((item) => item[2]).filter(Boolean)).size > 1,
   );
 }
-const countWords = ["", "one", "two", "three", "four", "five", "six"];
-function makersSection() {
-  const group = makerGroup();
-  if (!group) return "";
-  const list = group.slice(0, 3);
-  return `<section class="spot band makers"><div class="shell">
-    <div class="makers-top">
-      <div><h2>${escapeHtml(group[0][1])}, ${countWords[list.length]} makers</h2>
-        <p>The same part from different manufacturers. Compare the price and stock, then confirm the part number with our counter.</p>
-        ${link("Compare all " + countWords[list.length], "/compare", "ghost")}</div>
-      <img src="/assets/part-pads.webp" alt="" width="880" height="728" loading="lazy">
-    </div>
-    <div class="makers-grid">${list
-      .map(
-        (item) =>
-          `<div><h3><a href="${productHref(item)}">${escapeHtml(item[2])}</a></h3><p class="maker-price">${pkr.format(unitPrice(item))}</p><p>${stockLine(item)}</p>${addButton(item)}</div>`,
-      )
-      .join("")}</div>
+function popularSection() {
+  const car = savedCar();
+  const own = car
+    ? groupListings(items.filter((item) => carFit(item, car) === 2))
+    : [];
+  const personal = own.length > 1;
+  // One of each kind of part, so the row shows what the shop sells.
+  const groups = groupListings(items);
+  const mixed = [
+    ...new Map(groups.map((group) => [group[0][5], group])).values(),
+  ];
+  const picks = [...new Set([...mixed, ...groups])];
+  const shown = (personal ? own : picks).slice(0, 8);
+  return `<section class="band ground" aria-labelledby="popular-title"><div class="shell">
+    <div class="section-head"><h2 id="popular-title">${personal ? "For your " + escapeHtml(carName(car)) : "Popular parts"}</h2><a href="${personal ? carHref(car) : "/catalog"}">${personal ? "See all" : "All parts"}</a></div>
+    ${cardGrid(shown, "h3", "home-grid popular-grid")}
+    ${sampleNote(shown.flat())}
   </div></section>`;
 }
-// A sample mechanic's list. Prices always come from the live catalog.
-const sampleList = [
-  ["acer", "بریک پیڈ"],
-  ["demo-wagon-r-hub-bearing", "ہب بیئرنگ"],
-  ["spark-plugs", "سپارک پلگ"],
-  ["demo-engine-oil-4l", "انجن آئل ۴ لیٹر"],
+// What a mechanic writes down, in the words the counter hears every day.
+const mechanicList = [
+  "ویگن آر",
+  "بریک پیڈ",
+  "ہب بیئرنگ",
+  "سپارک پلگ",
+  "انجن آئل ۴ لیٹر",
 ];
-function listSection() {
-  const lines = sampleList.flatMap(([code, note]) => {
-    const item = items.find((entry) => entry[0] === code);
-    return item ? [{ item, note }] : [];
-  });
-  const total = lines.reduce((sum, { item }) => sum + unitPrice(item), 0);
-  return `<section id="send-list" class="band ground"><div class="shell list-grid">
+const listSection = () => `<section class="band">
+  <div class="shell list-grid">
     <div>
-      <h2>Got a list from your mechanic? Send a photo.</h2>
-      <p class="lede">WhatsApp it to our parts counter with your car’s make, model and year. We’ll help you confirm fitment, price and stock before you order.</p>
-      <div class="row">${link("Send it on WhatsApp", whatsapp("Assalam o Alaikum. Here is my parts list. My vehicle model and year are:"))}${link("Call the counter", phoneLink, "outline")}</div>
+      <h2>Not sure which part you need?</h2>
+      <p class="lede">Send a photo of the old part or your mechanic’s list. Our counter will help you confirm the fit, price and stock before you order.</p>
+      <div class="row">${link("Send a photo on WhatsApp", whatsapp("Assalam o Alaikum. Here is my parts list. My vehicle model and year are:"))}${link("Call the counter", phoneLink, "outline")}</div>
     </div>
-    ${
-      lines.length > 2
-        ? `<div class="list-pair">
-      <div class="note urdu" role="img" aria-label="A handwritten parts list in Urdu"><div>ویگن آر</div>${lines.map(({ note }) => `<div>${note}</div>`).join("")}</div>
-      <div class="list-card"><p>Suzuki Wagon R</p>
-        ${lines
-          .map(({ item }) => {
-            const art = productPhoto(item);
-            return `<a href="${productHref(item)}"><span class="thumb">${art ? picture(art) : ""}</span><span>${escapeHtml(item[1])}</span><strong>${pkr.format(unitPrice(item))}</strong></a>`;
-          })
-          .join("")}
-        <div class="list-total"><span>Total</span><span>${pkr.format(total)}</span></div>
-      </div></div>`
-        : ""
-    }
+    <div class="note urdu" role="img" aria-label="A handwritten parts list in Urdu">${mechanicList.map((line) => `<div>${line}</div>`).join("")}</div>
   </div></section>`;
-}
-const makeTiles = () =>
-  ["Toyota", "Honda", "Suzuki", "Hyundai", "Kia", "MG"]
-    .map(
-      (make) =>
-        `<a href="/catalog?make=${encodeURIComponent(make)}"><img src="/assets/brand-${make.toLowerCase()}.png" alt="" width="168" height="168" loading="lazy"><span>${make}</span></a>`,
-    )
-    .join("");
 const guideCard = (article, level = "h3") =>
   `<a class="guide" href="/blog/${encodeURIComponent(article.id)}">
     <span class="tile">${picture([article.image, 950, 633])}</span>
@@ -776,18 +686,17 @@ const guideCard = (article, level = "h3") =>
 function home() {
   if (!items.length)
     return `<div class="shell page">${pageHead("Find a replacement part", "Send your vehicle details and part number to our Lahore counter for availability and pricing.")}${link("Ask on WhatsApp", whatsapp())}</div>`;
-  const tiles = stockedFirst().slice(0, 8);
   return `${heroSection()}
-  <section class="band ground tight-top" aria-labelledby="category-title"><div class="shell">
-    <div class="section-head"><h2 id="category-title">Shop by category</h2><a href="/categories">All ${directoryNames.length} categories</a></div>
-    <div class="category-grid">${tiles.map(categoryTile).join("")}</div>
+  <section class="make-strip" aria-label="Start with your car’s make"><div class="shell">${makeButtons(logoMakes)}</div></section>
+  <section class="band" aria-labelledby="category-title"><div class="shell">
+    <div class="section-head"><h2 id="category-title">Shop by part</h2><a href="/categories">See all</a></div>
+    <div class="category-grid home-grid">${stockedFirst().slice(0, 8).map(categoryTile).join("")}</div>
   </div></section>
   ${popularSection()}
-  ${makersSection()}
   ${listSection()}
   ${
     bannerSlides.length
-      ? `<section class="band" aria-label="Shop highlights"><div class="shell promo-grid">${bannerSlides
+      ? `<section class="band ground" aria-label="Shop highlights"><div class="shell promo-grid">${bannerSlides
           .map(
             (
               slide,
@@ -798,27 +707,20 @@ function home() {
           .join("")}</div></section>`
       : ""
   }
-  <section class="band ground" aria-labelledby="makes-title"><div class="shell">
-    <div class="section-head"><h2 id="makes-title">Shop by brand</h2><a href="/vehicles">All models</a></div>
-    <div class="make-grid">${makeTiles()}</div>
-  </div></section>
   ${
     articles.length
       ? `<section class="band" aria-labelledby="guides-title"><div class="shell">
-    <div class="section-head"><h2 id="guides-title">From the blog</h2><a href="/blog">View all guides</a></div>
-    <div class="guide-grid four">${articles
+    <div class="section-head"><h2 id="guides-title">Before you buy</h2><a href="/blog">All guides</a></div>
+    <div class="guide-list">${articles
       .slice(0, 4)
-      .map((article) => guideCard(article))
+      .map(
+        (article) =>
+          `<a href="/blog/${encodeURIComponent(article.id)}"><strong>${escapeHtml(article.title)}</strong><span>${escapeHtml(article.intro)}</span></a>`,
+      )
       .join("")}</div>
   </div></section>`
       : ""
-  }
-  <section class="help-band" aria-label="Help with your order"><div class="shell">
-    <a href="/fitment"><strong>Fitment help</strong><span>Model year, engine and part number</span></a>
-    <a href="/shipping"><strong>Delivery &amp; pickup</strong><span>Request a destination quote</span></a>
-    <a href="/returns"><strong>Returns</strong><span>Eligibility and process</span></a>
-    <a href="/contact"><strong>Visit the parts counter</strong><span>Sabzazar, Multan Road, Lahore</span></a>
-  </div></section>`;
+  }`;
 }
 
 // Listings of the same part from different makers share one card.
@@ -831,39 +733,16 @@ function groupListings(list) {
   }
   return [...groups.values()];
 }
-const lowestPrice = (group) => Math.min(...group.map(unitPrice));
+// The price to start from: the cheapest one that can be bought now.
+const lowestPrice = (group) => {
+  const stocked = group.filter((item) => stockQuantity(item[0]));
+  return Math.min(...(stocked.length ? stocked : group).map(unitPrice));
+};
 
-function categoryGrid() {
-  const row = (group) =>
-    `<a class="price-row" href="${productHref(group[0])}"><span>${escapeHtml(group[0][1])}</span><span>${group.length > 1 ? "from " : ""}${pkr.format(lowestPrice(group))}</span></a>`;
-  function card(name) {
-    const listed = items.filter((item) => item[5] === name);
-    const groups = groupListings(listed);
-    const label = escapeHtml(departmentName(name));
-    const art = directoryPhotos[name] ?? categoryArt[name];
-    return `<section class="category-card" aria-label="${label}" data-directory-name="${label}">
-      <a class="tile" href="${categoryHref(name)}" tabindex="-1" aria-hidden="true">${art ? picture(art) : ""}</a>
-      <div><div class="category-title"><h2><a href="${categoryHref(name)}">${label}</a></h2>${urdu(name)}</div>
-      ${groups.slice(0, 4).map(row).join("")}
-      <a class="price-row all" href="${categoryHref(name)}"><span>${groups.length > 4 ? "See all " + plural(listed.length, "product") : "Open this category"}</span></a></div>
-    </section>`;
-  }
-  const names = stockedFirst();
-  const listed = names.filter(countIn);
-  const asked = names.filter((name) => !countIn(name));
-  return `<div class="shell page">${crumbs("All parts")}
-    ${pageHead("All parts", "", '<input type="search" class="directory-search" data-directory-search aria-label="Search categories" placeholder="Search categories">')}
-    <div class="category-list">${listed.map(card).join("")}</div>
-    ${
-      asked.length
-        ? `<div data-directory-more><h2 class="sub-title">Ask our counter for these</h2>
-    <p class="muted">Prices for these parts are not online yet. Open one to ask for availability.</p>
-    <div class="category-grid">${asked.map(categoryTile).join("")}</div></div>`
-        : ""
-    }
-    <p class="lede" data-directory-empty hidden>No matching categories.</p>
+const categoryGrid = () => `<div class="shell page">${crumbs("All parts")}
+    ${pageHead("All parts", "", '<a class="head-link" href="/catalog">See every product in one list</a>')}
+    <div class="category-grid">${stockedFirst().map(categoryTile).join("")}</div>
     ${askBar()}</div>`;
-}
 
 const partsPerPage = 24;
 function catalogUrl(filters) {
@@ -911,40 +790,62 @@ function matchesModel(item, model) {
     (model === "Honda BRV" && ["BRV", "BR-V"].includes(item[4]))
   );
 }
-function modelOptions(make, model) {
-  const list = (name) =>
-    name === "Honda" ? ["Honda Civic", ...makes.Honda] : (makes[name] ?? []);
-  if (make) return options(list(make), model, "Any model");
-  return `<option value="">Any model</option>${Object.keys(makes)
-    .map(
-      (name) =>
-        `<optgroup label="${escapeHtml(name)}">${options(list(name), model, null)}</optgroup>`,
-    )
-    .join("")}`;
+// Search understands the words buyers use: "break pad", "disc pads", "back light", Urdu names.
+const searchText = (text) =>
+  String(text)
+    .toLowerCase()
+    .replace(/\bbreak/g, "brake")
+    .replace(/\bdisk/g, "disc")
+    .replace(/\bdisc (brake )?pad/g, "brake pad")
+    .replace(/\bhead ?(light|lamp)/g, "headlight")
+    .replace(/\b(back|tail|rear) ?(light|lamp)/g, "tail light")
+    .replace(/\bwagon-?r\b/g, "wagon r");
+const smallWords = new Set(
+  "a an and auto car for my of part parts spare the".split(" "),
+);
+const searchTerms = (q) =>
+  searchText(q)
+    .split(/\s+/)
+    .filter((word) => word && !smallWords.has(word))
+    .map((word) => (word.length > 3 ? word.replace(/s$/, "") : word));
+const isYear = (term) => /^(19[89]\d|20[0-4]\d)$/.test(term);
+function matchesSearch(item, terms) {
+  const about = searchText(
+    [
+      ...item,
+      productInfo.get(item[0])?.partNumber,
+      "TEST-" + item[0],
+      departmentName(item[5]),
+      urduNames[item[5]],
+    ].join(" "),
+  );
+  return terms.every(
+    (term) => about.includes(term) || (isYear(term) && fitsYear(item, term)),
+  );
 }
-function listingCard(group) {
-  const first = group[0];
-  return `<article class="listing">${tile(first)}
-    <div class="listing-title"><h2><a href="${productHref(first)}">${escapeHtml(first[1])}</a></h2>${urdu(first[5])}</div>
-    <p class="muted">${vehicleLine(first)}</p>
-    <div class="offers" role="group" aria-label="Prices for ${escapeHtml(first[1])}">${group
-      .map(
-        (
-          item,
-        ) => `<div class="offer"><a href="${productHref(item)}">${escapeHtml(item[2] || stockLine(item))}${item[2] && stockQuantity(item[0]) < 5 ? `<small>${stockLine(item)}</small>` : ""}</a>
-        <strong>${pkr.format(unitPrice(item))}</strong>${addButton(item)}</div>`,
-      )
-      .join("")}</div></article>`;
+const nearestCar = (car) => (a, b) => carFit(b, car) - carFit(a, car);
+
+const carIcon =
+  '<svg class="car-icon" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.6 5.2A2.6 2.6 0 0 1 8 3.5h8a2.6 2.6 0 0 1 2.4 1.7l1.5 4.3A3 3 0 0 1 22 12.4v5.1a1 1 0 0 1-1 1h-.7v1.2a1.3 1.3 0 0 1-1.3 1.3h-1a1.3 1.3 0 0 1-1.3-1.3v-1.2H7.3v1.2A1.3 1.3 0 0 1 6 21H5a1.3 1.3 0 0 1-1.3-1.3v-1.2H3a1 1 0 0 1-1-1v-5.1a3 3 0 0 1 2.1-2.9zm1.9.7L6.3 9.2h11.4l-1.2-3.3a.6.6 0 0 0-.5-.4H8a.6.6 0 0 0-.5.4zM6.5 15.6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zm11 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></svg>';
+function carLine(car, everyCar, onlyMine, named) {
+  if (!car && savedCar())
+    return `<div class="car-line">${carIcon}<span>Showing all cars</span><a href="${escapeHtml(onlyMine)}">Only ${escapeHtml(carName(savedCar()))}</a></div>`;
+  if (!car)
+    return `<div class="car-line"><span>Which car is it for?</span><button type="button" class="btn small dark" data-choose-car>Choose your car</button></div>`;
+  return `<div class="car-line">${carIcon}<span>${named ? "Not your car?" : `Parts for your <strong>${escapeHtml(carName(car))}</strong>`}</span>
+    <button type="button" class="text-button" data-choose-car>Change</button><a href="${escapeHtml(everyCar)}">Show all cars</a></div>`;
 }
 const emptyState = () =>
-  `<div class="empty"><h2>No matching parts</h2><p>Try a shorter search or clear the filters. The shop can also help identify your part.</p><div class="row">${link("Clear filters", "/catalog", "dark")}${link("Ask on WhatsApp", whatsapp(), "outline")}</div></div>`;
+  `<div class="empty"><h2>No matching parts</h2><p>Try a shorter search, or send us a photo of the old part. The shop can help identify it.</p><div class="row">${link("Send a photo", whatsapp("Assalam o Alaikum. I am looking for this part:"))}${link("See all parts", "/categories", "outline")}</div></div>`;
+const emptyForCar = (car, everyCar, wanted) =>
+  `<div class="empty"><h2>Nothing listed for your ${escapeHtml(carName(car))} yet</h2><p>We may still have it at the counter. Ask us for price and stock.</p><div class="row">${link("Ask on WhatsApp", whatsapp(`Assalam o Alaikum. I need ${wanted} for my ${carName(car)}. The model year is:`))}${link("Show all cars", everyCar, "outline")}</div></div>`;
 
 function catalog(query, mode = "catalog") {
   const category =
     query.get("category") || (mode === "category" ? "Brake Pads" : "");
   const make = query.get("make") || (mode === "vehicle" ? "Suzuki" : "");
   const model = query.get("model") || (mode === "vehicle" ? "Wagon R" : "");
-  const q = query.get("q") || "";
+  const q = (query.get("q") || "").trim();
   const brand = query.get("brand") || "";
   const year = query.get("year") || "";
   const pads = category === "Brake Pads";
@@ -953,39 +854,33 @@ function catalog(query, mode = "catalog") {
       ? query.get("position")
       : "";
   const sort = query.get("sort") || "";
-  const list = items.filter(
+  const cars = query.get("cars") === "all" ? "all" : "";
+  const filters = { category, make, model, q, brand, year, position, sort };
+  // A car in the address wins. Otherwise the buyer's own car narrows the list.
+  const asked = make || model ? { make, model } : null;
+  const mine = asked || cars ? null : savedCar();
+  const car = asked ?? mine;
+  const narrows = Boolean(asked || (mine && !q));
+  const terms = searchTerms(q);
+  const found = items.filter(
     (item) =>
       (!category || item[5] === category) &&
-      (!make || item[3] === make) &&
-      matchesModel(item, model) &&
+      (!narrows || carFit(item, car)) &&
       fitsYear(item, year) &&
       (!position || item[1].includes(" " + position + " Brake Pads")) &&
-      (!brand || item[2] === brand) &&
-      q
-        .trim()
-        .toLowerCase()
-        .split(/\s+/)
-        .every((term) =>
-          [
-            ...item,
-            productInfo.get(item[0])?.partNumber,
-            "TEST-" + item[0],
-            departmentName(item[5]),
-          ]
-            .join(" ")
-            .toLowerCase()
-            .includes(term),
-        ),
+      matchesSearch(item, terms),
   );
-  if (sort === "low" || sort === "high")
-    list.sort(
-      (a, b) => (unitPrice(a) - unitPrice(b)) * (sort === "low" ? 1 : -1),
-    );
+  const list = found.filter((item) => !brand || item[2] === brand);
+  if (car) list.sort(nearestCar(car));
   if (sort === "stock")
     list.sort(
       (a, b) => Number(!!stockQuantity(b[0])) - Number(!!stockQuantity(a[0])),
     );
   const groups = groupListings(list);
+  if (sort === "low" || sort === "high")
+    groups.sort(
+      (a, b) => (lowestPrice(a) - lowestPrice(b)) * (sort === "low" ? 1 : -1),
+    );
   const totalPages = Math.max(1, Math.ceil(groups.length / partsPerPage));
   const rawPage = query.get("page") || "1";
   const current = Math.min(
@@ -996,52 +891,94 @@ function catalog(query, mode = "catalog") {
     (current - 1) * partsPerPage,
     current * partsPerPage,
   );
-  const filters = { category, make, model, q, brand, year, position, sort };
-  const car = [make, modelLabels.get(model) ?? model, year]
-    .filter(Boolean)
-    .join(" ");
+  const everyCar = catalogUrl({
+    ...filters,
+    make: "",
+    model: "",
+    year: "",
+    cars: savedCar() ? "all" : "",
+  });
+  // A search looks through every car, so the way back names the car.
+  const onlyMine = catalogUrl({ ...filters, ...(q ? savedCar() : {}) });
   const title = category
     ? departmentName(category)
-    : car
-      ? car + " parts"
-      : "Parts catalog";
-  const chips = [
-    ...directoryNames,
-    ...new Set(items.map((item) => item[5])),
-  ].filter(
-    (name, index, all) =>
-      all.indexOf(name) === index && (countIn(name) || name === category),
-  );
+    : q
+      ? `Results for “${q}”`
+      : asked
+        ? carName(car) + " parts"
+        : "All products";
+  // Categories help on mixed lists. On a category page they would only add noise.
+  const chips = [...new Set([...directoryNames, ...items.map((i) => i[5])])]
+    .filter(
+      (name) =>
+        name === category ||
+        items.some(
+          (item) =>
+            item[5] === name &&
+            (!narrows || carFit(item, car)) &&
+            matchesSearch(item, terms),
+        ),
+    )
+    .map((name) => [departmentName(name), name]);
+  const mixed = !category || Boolean(asked || q);
+  const brands = [...new Set(found.map((i) => i[2]).filter(Boolean))].sort();
+  const years = items.some((item) => {
+    const part = productInfo.get(item[0]);
+    return part.yearFrom || part.yearTo;
+  });
   const field = (label, name, body) =>
-    `<label><span>${label}</span><select name="${name}">${body}</select></label>`;
-  const active = [make, model, brand, year, position, q].filter(Boolean).length;
+    `<label><span class="sr-only">${label}</span><select name="${name}">${body}</select></label>`;
+  const keep = Object.entries({
+    category,
+    make,
+    model,
+    q,
+    cars,
+    year: years ? "" : year,
+  })
+    .filter(([, value]) => value)
+    .map(
+      ([name, value]) =>
+        `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`,
+    )
+    .join("");
+  const exact = car
+    ? groups.filter((group) => carFit(group[0], car) === 2).length
+    : 0;
+  const general = groups.length - exact;
+  const count =
+    narrows && exact && general
+      ? `${plural(exact, "part")} for this car and ${plural(general, "general part")}`
+      : narrows && !exact && general
+        ? `Nothing is listed for this car alone. Ask us if ${general === 1 ? "this general part fits" : "these general parts fit"}.`
+        : plural(groups.length, "part");
+  const narrowed = brand || position || year;
   return `<div class="shell page">
-    ${category ? crumbs(["All parts", "/categories"], title) : crumbs(title)}
+    ${category ? crumbs(["All parts", "/categories"], title) : crumbs(["All parts", "/categories"], q ? "Search" : title)}
     <div class="page-head"><div class="title-row"><h1>${escapeHtml(title)}</h1>${category ? urdu(category, "big") : ""}</div>
+      ${carLine(narrows && car, everyCar, onlyMine, asked && !category && !q)}</div>
+    ${
+      mixed && chips.length > 1
+        ? `<nav class="chips" aria-label="Part category">
+        <a href="${escapeHtml(catalogUrl({ ...filters, cars, category: "", position: "" }))}"${category ? "" : ' aria-current="true"'}>All</a>
+        ${chips.map(([label, name]) => `<a href="${escapeHtml(catalogUrl({ ...filters, cars, category: name, position: "" }))}"${name === category ? ' aria-current="true"' : ""}>${escapeHtml(label)}</a>`).join("")}
+      </nav>`
+        : ""
+    }
+    <div class="list-bar">
+      <p class="result-count" role="status">${count}${narrowed ? ` · <a href="${escapeHtml(catalogUrl({ category, make, model, q, cars }))}">Clear filters</a>` : ""}</p>
       ${
-        car
-          ? `<p class="car-line"><span>Showing parts for <strong>${escapeHtml(car)}</strong></span><a href="${escapeHtml(catalogUrl({ ...filters, make: "", model: "", year: "" }))}">Clear car</a></p>`
-          : '<p class="car-line muted">Choose your car below to narrow the list.</p>'
-      }</div>
-    <div class="filter-bar">
-      <nav class="chips" aria-label="Part category">
-        <a href="${escapeHtml(catalogUrl({ ...filters, category: "", position: "" }))}"${category ? "" : ' aria-current="true"'}>All</a>
-        ${chips.map((name) => `<a href="${escapeHtml(catalogUrl({ ...filters, category: name, position: "" }))}"${name === category ? ' aria-current="true"' : ""}>${escapeHtml(departmentName(name))}</a>`).join("")}
-      </nav>
-      <button type="button" class="btn outline filter-toggle" aria-expanded="false" aria-controls="catalog-filters">Filter and sort${active ? " (" + active + ")" : ""}</button>
-      <form id="catalog-filters" class="filters" data-filter="catalog">
-        <input type="hidden" name="category" value="${escapeHtml(category)}">
-        ${field("Make", "make", options(Object.keys(makes), make, "Any make"))}
-        ${field("Model", "model", modelOptions(make, model))}
-        ${field("Year", "year", options(yearList(), year, "Any year"))}
-        ${field("Manufacturer", "brand", options([...new Set(items.map((item) => item[2]).filter(Boolean))].sort(), brand, "All"))}
+        groups.length > 3 || narrowed || sort
+          ? `<form id="catalog-filters" class="filters" data-filter="catalog">${keep}
+        ${years ? field("Model year", "year", options(yearList(), year, "Any year")) : ""}
+        ${brands.length > 1 || brand ? field("Manufacturer", "brand", options(brands.length ? brands : [brand], brand, "All makers")) : ""}
         ${pads ? field("Position", "position", options(["Front", "Rear"], position, "Front and rear")) : ""}
-        <label class="filter-search"><span>Search in this list</span><input type="search" name="q" value="${escapeHtml(q)}" placeholder="Name or number"></label>
         ${field(
           "Sort by",
           "sort",
+
           [
-            ["", "Recommended"],
+            ["", car ? "Best for my car" : "Recommended"],
             ["low", "Lowest price"],
             ["high", "Highest price"],
             ["stock", "In stock first"],
@@ -1051,13 +988,22 @@ function catalog(query, mode = "catalog") {
                 `<option value="${value}"${value === sort ? " selected" : ""}>${label}</option>`,
             )
             .join(""),
-        )}
-        <button class="sr-only">Apply filters</button>
-      </form>
+        )}</form>`
+          : ""
+      }
     </div>
-    <p class="result-count" role="status">${plural(list.length, "listing")}${active ? ` · <a href="${escapeHtml(catalogUrl({ category }))}">Clear filters</a>` : ""}</p>
-    ${visible.length ? `<div class="listing-grid">${visible.map(listingCard).join("")}</div>${pagination(filters, current, totalPages)}` : emptyState()}
-    ${askBar()}</div>`;
+    ${
+      visible.length
+        ? `${cardGrid(visible, "h2")}${pagination({ ...filters, cars }, current, totalPages)}${sampleNote(visible.flat())}`
+        : car && !q && !brand && !position
+          ? emptyForCar(
+              car,
+              everyCar,
+              category ? departmentName(category).toLowerCase() : "parts",
+            )
+          : emptyState()
+    }
+    ${visible.length ? askBar() : ""}</div>`;
 }
 
 const productBuyingNotes = {
@@ -1081,26 +1027,71 @@ const productBuyingNotes = {
 
 function gallery(item) {
   const art = productPhoto(item);
-  const views = ["Full image", "Close-up"];
-  return `<div class="gallery">
-    <div class="tile stage" data-product-image>${
-      art
-        ? picture(
-            art,
-            (productInfo.get(item[0])?.image ? "" : "Illustrative ") +
-              categoryLabel(item[5]).toLowerCase(),
-          )
-        : '<span class="no-photo">Shop photo pending</span>'
-    }
-      ${!art || productInfo.get(item[0])?.image ? "" : '<span class="tag">Illustrative photo</span>'}</div>
-    ${art ? `<div class="views" role="group" aria-label="Product image views">${views.map((view, index) => `<button type="button" data-product-view="${index}" aria-pressed="${index === 0}">${view}</button>`).join("")}</div>` : ""}
-  </div>`;
+  const own = productInfo.get(item[0])?.image;
+  return `<div class="tile stage">${
+    art
+      ? picture(
+          art,
+          (own ? "" : "Illustrative ") + categoryLabel(item[5]).toLowerCase(),
+        )
+      : '<span class="no-photo">Shop photo pending</span>'
+  }${!art || own ? "" : '<span class="tag">Illustrative photo</span>'}</div>`;
 }
 const fact = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
-function smallOffer(item, note) {
-  const art = productPhoto(item);
-  return `<div class="extra"><a class="tile" href="${productHref(item)}" tabindex="-1" aria-hidden="true">${art ? picture(art) : ""}</a>
-    <div><a href="${productHref(item)}">${escapeHtml(item[1])}</a><span>${escapeHtml(note)}</span><strong>${pkr.format(unitPrice(item))}</strong></div>${addButton(item, "outline")}</div>`;
+const signs = {
+  yes: '<path d="M5.5 10.5l3 3 6-6.5"/>',
+  ask: '<path d="M10 5.5v5.5M10 14.4v.1"/>',
+};
+const sign = (name) =>
+  `<svg class="sign ${name}" width="28" height="28" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${signs[name]}</svg>`;
+// Answers the buyer's first question: is this for my car?
+function fitBox(item) {
+  const car = savedCar();
+  const details = productInfo.get(item[0]);
+  const years =
+    details.yearFrom || details.yearTo
+      ? `, ${details.yearFrom ?? "earlier"} to ${details.yearTo ?? "now"}`
+      : "";
+  const listed = productVehicle(item);
+  const box = (name, title, note, action) =>
+    `<div class="fit-box ${name}">${sign(name)}<div><strong>${title}</strong><span>${note}</span></div><div class="fit-links">${action}</div></div>`;
+  const change = `<button type="button" class="text-button" data-choose-car>${car ? "Change car" : "Choose your car"}</button>`;
+  if (!car)
+    return listed
+      ? box(
+          "ask",
+          `Listed for ${escapeHtml(listed)}${years}`,
+          "Is this your car?",
+          change,
+        )
+      : box(
+          "ask",
+          "Listed for all makes",
+          "We’ll confirm the match for your car.",
+          change,
+        );
+  const name = escapeHtml(carName(car));
+  const fit = carFit(item, car);
+  if (fit === 2)
+    return box(
+      "yes",
+      `Listed for your ${name}${years}`,
+      "We confirm year and engine before you pay.",
+      change,
+    );
+  if (fit === 1)
+    return box(
+      "ask",
+      listed ? `Listed for ${escapeHtml(listed)}` : "Listed for all makes",
+      `Ask us to confirm the match for your ${name}.`,
+      change,
+    );
+  return box(
+    "no ask",
+    `Not listed for your ${name}`,
+    `This part is for ${escapeHtml(listed)}.`,
+    `<a href="${carHref(car)}">See parts for it</a>${change}`,
+  );
 }
 function product(query) {
   const item = items.find((entry) => entry[0] === query.get("id"));
@@ -1112,42 +1103,45 @@ function product(query) {
   );
   const sku = (details.verified ? "" : "TEST-") + item[0].toUpperCase();
   const stock = stockQuantity(item[0]);
-  const sameCar = item[4]
-    ? items.filter(
-        (entry) =>
-          entry[3] === item[3] && entry[4] === item[4] && entry[1] !== item[1],
-      )
-    : [];
-  const related = items.filter(
-    (entry) => entry[5] === item[5] && !family.includes(entry),
-  );
+  // More for the same car, or more of the same kind when it fits any car.
+  const itsCar = item[4] && { make: item[3], model: item[4] };
+  const others = items.filter((entry) => !family.includes(entry));
+  const more = groupListings(
+    itsCar
+      ? others.filter((entry) => carFit(entry, itsCar)).sort(nearestCar(itsCar))
+      : others.filter((entry) => entry[5] === item[5]),
+  ).slice(0, 4);
   const message =
     "Assalam o Alaikum. Please confirm price, stock and fitment for " +
     item[1] +
     (item[2] ? " (" + item[2] + ")" : "") +
-    ". My vehicle model and year are:";
+    (savedCar()
+      ? `. My car is a ${carName(savedCar())}, model year:`
+      : ". My vehicle model and year are:");
   const buyingNote =
     productBuyingNotes[item[5]] ??
     "Confirm the part number and fitment before ordering.";
-  const samples = details.verified ? "" : " (sample)";
-  const choice = (entry) => {
-    const on = entry === item;
-    const left = stockQuantity(entry[0]);
-    return `<a class="choice${left ? "" : " out"}" href="${productHref(entry)}"${on ? ' aria-current="true"' : ""}>
-      <span><strong>${escapeHtml(entry[2] || stockLine(entry))}</strong>${entry[2] ? stockLine(entry) + (isVerified(entry) ? "" : ", sample stock") : isVerified(entry) ? "" : "Sample price and stock"}</span>
+  const sample = details.verified ? "" : " (sample)";
+  const choice = (entry) =>
+    `<a class="choice${stockQuantity(entry[0]) ? "" : " out"}" href="${productHref(entry)}"${entry === item ? ' aria-current="true"' : ""}>
+      <span><strong>${escapeHtml(entry[2] || categoryLabel(entry[5]))}</strong>${stockLine(entry)}</span>
       <b>${pkr.format(unitPrice(entry))}</b></a>`;
-  };
+  const fold = (title, body, open = false) =>
+    `<details${open ? " open" : ""}><summary>${title}</summary><div>${body}</div></details>`;
   return `<div class="shell page product-page">
     ${crumbs(["All parts", "/categories"], [departmentName(item[5]), categoryHref(item[5])], item[1])}
     <div class="buy-grid">
       <div class="buy-photo">${gallery(item)}</div>
       <div class="buy-info">
-        <h1>${escapeHtml(item[1])}</h1>
-        ${urdu(item[5], "under")}
-        <p class="sku">${details.verified ? "SKU" : "Sample SKU"} <strong>${escapeHtml(sku)}</strong>${details.partNumber ? " · Part " + escapeHtml(details.partNumber) : ""}</p>
-        <p class="fit-line"><span>${productVehicle(item) ? "Listed for " + escapeHtml(productVehicle(item)) : "Ask us if it fits your car"}${details.yearFrom || details.yearTo ? `, ${details.yearFrom ?? "earlier"} to ${details.yearTo ?? "now"}` : ""}</span><a href="/vehicles">Change car</a></p>
-        <div class="choices" role="group" aria-label="${family.length > 1 ? "Choose a manufacturer" : "Price"}">
-          <h2>${family.length > 1 ? "Choose a manufacturer" : "Price"}</h2>${family.map(choice).join("")}</div>
+        <div class="title-row"><h1>${escapeHtml(item[1])}</h1>${urdu(item[5])}</div>
+        <p class="price-line"><strong>${pkr.format(unitPrice(item))}</strong><span${stock && stock >= 5 ? "" : ' class="low"'}>${stockLine(item)}</span></p>
+        ${
+          family.length > 1
+            ? `<div class="choices" role="group" aria-label="Choose a manufacturer">
+          <div class="choices-head"><h2>Choose a maker</h2><a href="/compare">Compare</a></div>${family.map(choice).join("")}</div>`
+            : ""
+        }
+        ${fitBox(item)}
         <form class="buy-form" data-filter="add-cart" data-id="${escapeHtml(item[0])}">
           ${
             stock
@@ -1157,77 +1151,36 @@ function product(query) {
             <button type="button" data-quantity-step="1" aria-label="One more">+</button></div>`
               : ""
           }
-          <button class="btn red"${stock ? "" : " disabled"}>${stock ? `<span>Add to cart, <span data-buy-total data-price="${unitPrice(item)}">${pkr.format(unitPrice(item))}</span></span>` : "Sold out"}</button>
+          <button class="btn red"${stock ? "" : " disabled"}>${stock ? "Add to cart" : "Sold out"}</button>
         </form>
         <a class="btn outline wide" href="${escapeHtml(whatsapp(message))}">Ask on WhatsApp</a>
-        <ul class="buy-notes">
-          <li>Pickup in Lahore, or a delivery quote for your city. <a href="/shipping">Shipping</a></li>
-          <li>Doesn’t fit? Check the <a href="/returns">return policy</a> before you order.</li>
-          <li><a href="${escapeHtml(whatsapp("Assalam o Alaikum. Here is a photo of my old part. Please check if this matches: " + item[1]))}">Not sure? Send us a photo of the old part</a></li>
-        </ul>
-      </div>
-      <div class="buy-about">
-        <h2>About this part</h2>
-        <p>${escapeHtml(item[1])} ${item[2] ? "by " + escapeHtml(item[2]) + " " : ""}${productVehicle(item) ? "is listed for " + escapeHtml(productVehicle(item)) : "is listed for all makes"}.</p>
-        ${details.description ? `<p>${escapeHtml(details.description)}</p>` : ""}
-        <h3>Before you order</h3><p>${buyingNote}</p>
-        <p>Send the shop your vehicle model, model year and original part number if available. Ask for the exact part number, a current product photo and confirmation of what comes in the box.</p>
+        <div class="folds">
+          ${fold(
+            "Details",
+            `${details.description ? `<p>${escapeHtml(details.description)}</p>` : ""}<dl class="facts">
+            ${fact("Vehicle", escapeHtml(productVehicle(item) || "Confirm with shop"))}
+            ${fact("Model years", details.yearFrom || details.yearTo ? `${details.yearFrom ?? "Earlier"} to ${details.yearTo ?? "now"}` : "Confirm with shop")}
+            ${fact("Manufacturer", escapeHtml(item[2] || "Pending verification"))}
+            ${fact("Part number", escapeHtml(details.partNumber || "Confirm with shop"))}
+            ${fact("Stock", stockLine(item) + sample)}
+            ${fact(details.verified ? "SKU" : "Sample SKU", `<span class="sku">${escapeHtml(sku)}</span>`)}</dl>`,
+            true,
+          )}
+          ${fold(
+            "Will it fit my car?",
+            `<p>${buyingNote}</p><p>Send the shop your vehicle model, model year and original part number if available. <a href="${escapeHtml(whatsapp("Assalam o Alaikum. Here is a photo of my old part. Please check if this matches: " + item[1]))}">Send a photo of the old part</a></p>`,
+          )}
+          ${fold("What is in the box?", "<p>Ask the shop whether the price covers one piece, a pair, or a set, and whether any mounting hardware is included.</p>")}
+          ${fold("Delivery and returns", '<p>Pick up in Lahore, or request a delivery quote for your city. See <a href="/shipping">shipping and pickup</a>.</p><p>If it does not fit, check the <a href="/returns">returns page</a> and confirm eligibility with the shop before ordering or installing the part.</p>')}
+        </div>
+        ${details.verified ? "" : '<p class="sample-note">Sample listing: photo, price and stock are for testing.</p>'}
       </div>
     </div></div>
-  <section class="band ground"><div class="shell fit-grid">
-    <div><h2>Details and fitment</h2>
-      <dl class="facts">
-        ${fact("Vehicle", escapeHtml(productVehicle(item) || "Confirm with shop"))}
-        ${fact("Model years", details.yearFrom || details.yearTo ? `${details.yearFrom ?? "Earlier"} to ${details.yearTo ?? "now"}` : "Confirm with shop")}
-        ${fact("Manufacturer", escapeHtml(item[2] || "Pending verification"))}
-        ${fact("Part number", escapeHtml(details.partNumber || "Confirm with shop"))}
-        ${fact("Stock", stockLine(item) + samples)}
-      </dl>
-      <p class="muted">Confirm exact fitment with the shop using your model year, engine and original part number.</p></div>
-    <div>${
-      sameCar.length || related.length
-        ? `<h2>${sameCar.length ? "More for your " + escapeHtml(item[4]) : "Related parts"}</h2>
-      <div class="extras">${(sameCar.length ? sameCar : related)
-        .slice(0, 4)
-        .map((entry) =>
-          smallOffer(
-            entry,
-            entry[2] ||
-              categoryLabel(entry[5]) + ", " + stockLine(entry).toLowerCase(),
-          ),
-        )
-        .join("")}</div>`
-        : `<h2>Need another part?</h2><p>Send your vehicle details to our counter and we’ll check availability.</p><div class="row">${link("Browse all parts", "/categories", "dark")}</div>`
-    }</div>
-  </div></section>
-  <section class="band"><div class="shell fit-grid">
-    <h2>Questions about this part</h2>
-    <div class="questions">${[
-      ["Will this fit my vehicle?", buyingNote],
-      [
-        "What is included with this listing?",
-        "Ask the shop whether the price covers one piece, a pair, or a set, and whether any mounting hardware is included.",
-      ],
-      [
-        "Can I pick up my order or have it delivered?",
-        'Ask about pickup in Lahore or request a delivery quote for your destination. See the <a href="/shipping">shipping and pickup page</a>.',
-      ],
-      [
-        "Can I return it if it does not fit?",
-        'Check the <a href="/returns">returns page</a> and confirm eligibility with the shop before ordering or installing the part.',
-      ],
-    ]
-      .map(
-        ([question, answer]) =>
-          `<details><summary>${question}</summary><p>${answer}</p></details>`,
-      )
-      .join("")}</div>
-  </div>
   ${
-    sameCar.length && related.length
-      ? `<div class="shell related"><div class="section-head"><h2>Related ${escapeHtml(departmentName(item[5]).toLowerCase())}</h2><a href="${categoryHref(item[5])}">See all</a></div><div class="mini-grid">${related.slice(0, 4).map(miniCard).join("")}</div></div>`
+    more.length
+      ? `<section class="band ground"><div class="shell"><div class="section-head"><h2>${itsCar ? "More for the " + escapeHtml(item[4]) : "More " + escapeHtml(departmentName(item[5]).toLowerCase())}</h2><a href="${itsCar ? carHref(itsCar) : categoryHref(item[5])}">See all</a></div>${cardGrid(more)}</div></section>`
       : ""
-  }</section>
+  }
   ${stock ? `<div class="buy-bar"><span><small>${escapeHtml(item[2] || stockLine(item))}</small><strong>${pkr.format(unitPrice(item))}</strong></span><button type="button" class="btn red" data-buy-now>Add to cart</button></div>` : ""}`;
 }
 function compare() {
@@ -1241,34 +1194,28 @@ function compare() {
     <tbody>${group
       .map(
         (item) =>
-          `<tr><th scope="row"><a href="${productHref(item)}">${escapeHtml(item[2] || "Pending verification")}</a></th><td data-label="Part number">${escapeHtml(productInfo.get(item[0])?.partNumber || "Confirm with shop")}</td><td data-label="Stock">${stockLine(item)}</td><td data-label="Price"><strong>${pkr.format(unitPrice(item))}</strong></td><td>${addButton(item)}</td></tr>`,
+          `<tr><th scope="row"><a href="${productHref(item)}">${escapeHtml(item[2] || "Pending verification")}</a></th><td data-label="Part number">${escapeHtml(productInfo.get(item[0])?.partNumber || "Confirm with shop")}</td><td data-label="Stock">${stockLine(item)}</td><td data-label="Price"><strong>${pkr.format(unitPrice(item))}</strong></td><td>${adder(item)}</td></tr>`,
       )
       .join("")}</tbody>
   </table></div>${askBar("Not sure which one to choose? Send us your car’s model and year.", "Assalam o Alaikum. Please help me choose between these: " + group[0][1], "Ask on WhatsApp")}</div>`;
 }
+// Exact listings for one car, counted the way the list shows them.
+const partsFor = (car) =>
+  groupListings(items.filter((item) => carFit(item, car) === 2)).length;
 function vehicles() {
-  return `<div class="shell page">${crumbs("Shop by vehicle")}
-  ${pageHead("Shop by vehicle", "Choose the make and model to view available listings.")}
+  return `<div class="shell page">${crumbs("Shop by car")}
+  ${pageHead("Shop by car", "Choose your model. We remember it and show its parts first.")}
   <div class="vehicle-grid">${Object.entries(makes)
-    .map(([make, models]) => {
-      const logo = [
-        "Toyota",
-        "Honda",
-        "Suzuki",
-        "Hyundai",
-        "Kia",
-        "MG",
-      ].includes(make);
-      return `<section class="vehicle-card"><a class="tile" href="/catalog?make=${encodeURIComponent(make)}" tabindex="-1" aria-hidden="true">${logo ? `<img class="logo" src="/assets/brand-${make.toLowerCase()}.png" alt="" width="168" height="168">` : ""}</a>
-      <div><h2><a href="/catalog?make=${encodeURIComponent(make)}">${escapeHtml(make)}</a></h2>${models
+    .map(
+      ([make, models]) => `<section class="vehicle-card">
+      <h2>${makeLogo(make)}${escapeHtml(make)}</h2>
+      ${models
         .map((model) => {
-          const count = items.filter(
-            (item) => item[3] === make && item[4] === model,
-          ).length;
-          return `<a class="price-row" href="/vehicles/${slugOf(make)}/${slugOf(model)}"><span>${escapeHtml(modelLabels.get(model) ?? model)}</span><span>${count ? plural(count, "part") : "Ask the shop"}</span></a>`;
+          const count = partsFor({ make, model });
+          return `<a class="price-row" href="${carHref({ make, model })}" data-make="${escapeHtml(make)}" data-model="${escapeHtml(model)}"><span>${escapeHtml(modelLabels.get(model) ?? model)}</span><span>${count ? plural(count, "part") : "Ask the shop"}</span></a>`;
         })
-        .join("")}</div></section>`;
-    })
+        .join("")}</section>`,
+    )
     .join(
       "",
     )}</div>${askBar("Don’t see your car? Tell us the make, model and year.", "Assalam o Alaikum. I need parts for this car:", "Ask on WhatsApp")}</div>`;
@@ -1302,20 +1249,21 @@ const emptyCart = () =>
 function cartView() {
   const lines = orderLines();
   if (!lines.length) return emptyCart();
-  const inCart = new Set(lines.map(({ item }) => item[0]));
-  const cars = new Set(lines.map(({ item }) => item[4]).filter(Boolean));
   const names = new Set(lines.map(({ item }) => item[1]));
+  // Suggest parts for the car in this cart, then parts that suit any car.
+  const its = lines.find(({ item }) => item[4])?.item;
+  const car = its ? { make: its[3], model: its[4] } : savedCar();
   const more = items
     .filter(
       (item) =>
-        !inCart.has(item[0]) &&
         !names.has(item[1]) &&
         stockQuantity(item[0]) &&
-        (cars.size ? cars.has(item[4]) : !item[4]),
+        (car ? carFit(item, car) : !item[4]),
     )
+    .sort(car ? nearestCar(car) : () => 0)
     .slice(0, 3);
   const count = lines.reduce((sum, { quantity }) => sum + quantity, 0);
-  return `<div class="shell page"><div class="page-head"><h1>Your cart</h1><p class="car-line muted">We confirm the fit of every part before you pay.</p></div>
+  return `<div class="shell page"><div class="page-head"><div><h1>Your cart</h1><p class="lede">We confirm the fit of every part before you pay.</p></div></div>
   <div class="cart-grid"><div class="cart-main">
     <div class="cart-lines">${lines
       .map(({ item, quantity }) => {
@@ -1330,42 +1278,45 @@ function cartView() {
           <strong>${pkr.format(unitPrice(item) * quantity)}</strong></div></article>`;
       })
       .join("")}</div>
-    ${more.length ? `<div class="cart-more"><h2>${cars.size === 1 ? "More for your " + escapeHtml([...cars][0]) : "You may also need"}</h2><div class="mini-grid three">${more.map(miniCard).join("")}</div></div>` : ""}
+    ${more.length ? `<div class="cart-more"><h2>${car ? "More for the " + escapeHtml(carName(car)) : "You may also need"}</h2>${cardGrid(more.map((item) => [item]))}</div>` : ""}
   </div>
   <aside class="summary" aria-label="Order summary">
     ${sumLine("Items", count)}${sumLine("Delivery", "Confirmed for your city")}
     <div class="sum-total"><span>Subtotal</span><strong>${pkr.format(orderTotal(lines))}</strong></div>
-    ${link("Review order", "/checkout", "red tall")}
+    ${link("Checkout", "/checkout", "red tall")}
     <p>${samplePriceNote(lines)}Delivery charges and final prices need a shop quote. You pay nothing on this site.</p>
-  </aside></div></div>`;
+  </aside></div></div>
+  <div class="buy-bar"><span><small>Subtotal</small><strong>${pkr.format(orderTotal(lines))}</strong></span>${link("Checkout", "/checkout")}</div>`;
 }
 
-const formField = (label, name, attributes = "", error = "") =>
-  `<div class="field"><label for="field-${name}">${label}</label><input id="field-${name}" name="${name}" ${attributes}${error ? ` aria-describedby="error-${name}"` : ""}>${error ? `<p class="field-error" id="error-${name}" hidden>${error}</p>` : ""}</div>`;
+const formField = (label, name, attributes = "", error = "", hint = "") =>
+  `<div class="field"><label for="field-${name}">${label}</label><input id="field-${name}" name="${name}" ${attributes}${error || hint ? ` aria-describedby="${[hint && "hint-" + name, error && "error-" + name].filter(Boolean).join(" ")}"` : ""}>${hint ? `<p class="hint" id="hint-${name}">${hint}</p>` : ""}${error ? `<p class="field-error" id="error-${name}" hidden>${error}</p>` : ""}</div>`;
 const method = (value, title, note, checked) =>
   `<label class="method"><input type="radio" name="method" value="${value}"${checked ? " checked" : ""}><span><strong>${title}</strong>${note}</span></label>`;
+const optional = '<span class="optional">optional</span>';
+const vehicleNote = () =>
+  sessionStorage.getItem("shop-vehicle") ||
+  (savedCar() ? carName(savedCar()) : "");
 
 function checkoutView() {
   const lines = orderLines();
   if (!lines.length) return emptyCart();
-  return `<div class="shell page"><nav class="crumbs" aria-label="Breadcrumb"><a href="/cart">Back to your cart</a></nav>
-  <div class="page-head"><h1>Review your order</h1></div>
+  return `<div class="shell page">${crumbs(["Cart", "/cart"], "Checkout")}
+  <div class="page-head"><div><h1>Checkout</h1><p class="lede">Send your order in one step. You pay only after we confirm it with you.</p></div></div>
   <form class="cart-grid checkout" data-filter="review-order" novalidate>
     <div class="cart-main">
-      <fieldset><legend>Who is it for?</legend>
+      <fieldset><legend>Your details</legend>
         <p class="muted" data-identity><a href="/account?next=checkout">Sign in to save this order</a> or continue as a guest.</p>
-        <div class="field-row">${formField("Your name", "customer", 'type="text" autocomplete="name" maxlength="100"', "Please add your name.")}
-        ${formField("Contact number", "phone", 'type="tel" autocomplete="tel" maxlength="40" placeholder="03XX XXXXXXX"', "Enter a valid phone number with 7 to 15 digits.")}</div></fieldset>
-      <fieldset><legend>How should it reach you?</legend>
-        <div class="methods">${method("pickup", "Shop pickup in Lahore", "Near Bijli Ghar, Sabzazar, Multan Road", true)}${method("delivery", "Request a delivery quote", "We confirm the courier charge for your city", false)}</div>
+        <div class="field-row">${formField("Your name", "customer", 'type="text" autocomplete="name" maxlength="100" required', "Please add your name.")}
+        ${formField("Mobile number", "phone", 'type="tel" autocomplete="tel" maxlength="40" placeholder="03XX XXXXXXX" required', "Enter a valid phone number with 7 to 15 digits.", "We call or WhatsApp this number to confirm your order.")}</div></fieldset>
+      <fieldset><legend>Pickup or delivery</legend>
+        <div class="methods">${method("pickup", "Pick up in Lahore", "Near Bijli Ghar, Sabzazar, Multan Road", true)}${method("delivery", "Deliver to me", "We confirm the courier charge for your city first", false)}</div>
         <div class="field-row destination" data-destination hidden>
-          ${formField("Country", "country", 'type="text" autocomplete="country-name" value="Pakistan"', "Please add your country.")}
-          ${formField("City", "city", 'type="text" autocomplete="address-level2"', "Please add your city.")}
-          ${formField("Postal code, if applicable", "postal", 'type="text" autocomplete="postal-code"')}</div></fieldset>
-      <fieldset><legend>Which car is it for?</legend>
-        <div class="plate-row"><div>${formField("Vehicle details, optional", "vehicle", `type="text" maxlength="150" placeholder="Make, model, year and engine" value="${escapeHtml(sessionStorage.getItem("shop-vehicle") || "")}"`)}
-          <p class="muted">The same model can use different parts depending on year, engine and trim. These details help us check the match.</p></div>
-          <img src="/assets/part-plate.webp" alt="" width="900" height="699" loading="lazy"></div></fieldset>
+          ${formField("City", "city", 'type="text" autocomplete="address-level2" required', "Please add your city.")}
+          ${formField("Postal code " + optional, "postal", 'type="text" inputmode="text" autocomplete="postal-code"')}
+          ${formField("Country", "country", 'type="text" autocomplete="country-name" value="Pakistan" required', "Please add your country.")}</div></fieldset>
+      <fieldset><legend>Your car</legend>
+        <div class="field-row">${formField("Make, model, year and engine " + optional, "vehicle", `type="text" maxlength="150" placeholder="Suzuki Wagon R, 2018, 1000cc" value="${escapeHtml(vehicleNote())}"`, "", "Add the year and engine if you know them. We use this to check the parts match.")}</div></fieldset>
     </div>
     <aside class="summary" aria-label="Order summary">
       ${lines.map(({ item, quantity }) => orderRow(item[1], [item[2], "Qty\u00a0" + quantity].filter(Boolean).join(" · "), pkr.format(unitPrice(item) * quantity), productPhoto(item))).join("")}
@@ -1472,8 +1423,8 @@ function blogArticle(query) {
         }</aside></div></div>
     ${others.length ? `<section class="band ground"><div class="shell"><div class="section-head"><h2>Read next</h2><a href="/blog">All guides</a></div><div class="guide-grid">${others.map((entry) => guideCard(entry)).join("")}</div></div></section>` : ""}`;
 }
-const story = (image, title, text) =>
-  `<div class="story"><div class="tile"><img class="render" src="/assets/${image}.webp" alt="" loading="lazy"></div><div><h3>${title}</h3><p>${text}</p></div></div>`;
+const story = (image, title, text, level = "h3") =>
+  `<div class="story"><div class="tile"><img class="render" src="/assets/${image}.webp" alt="" loading="lazy"></div><div><${level}>${title}</${level}><p>${text}</p></div></div>`;
 function about() {
   return `<section class="spot about-hero"><div class="shell"><div>
       <p class="topic">Butt Brothers · Sabzazar, Lahore</p><h1>Suzuki Auto Centre</h1>
@@ -1549,9 +1500,9 @@ function faq() {
 function fitment() {
   return `<div class="shell page">${crumbs("Fitment help")}${pageHead("Fitment help", "Have your vehicle details ready before asking about a part.")}
     <div class="stories">
-      ${story("part-plate", "Vehicle details", "List the vehicle make, model, year and engine or trim if known.")}
-      ${story("part-wear", "Part identification", "Share the exact part number from the old part or packaging.")}
-      ${story("part-parcel", "Confirm with the shop", "Ask the shop to verify the match before purchase.")}
+      ${story("part-plate", "Vehicle details", "List the vehicle make, model, year and engine or trim if known.", "h2")}
+      ${story("part-wear", "Part identification", "Share the exact part number from the old part or packaging.", "h2")}
+      ${story("part-parcel", "Confirm with the shop", "Ask the shop to verify the match before purchase.", "h2")}
     </div>${askBar()}</div>`;
 }
 function inquiry(query) {
@@ -1742,6 +1693,10 @@ const routes = {
 for (const code of Object.keys(policies)) routes[code] = () => policy(code);
 for (const code of accountRoutes) routes[code] = account;
 
+const lists = ["catalog", "category", "vehicle"];
+const searchForm = document.querySelector(".site-search");
+const searchField = searchForm.elements.namedItem("q");
+const suggestions = document.querySelector("#suggestions");
 function render() {
   const [current, query] = currentRoute();
   page.innerHTML = Object.hasOwn(routes, current)
@@ -1752,9 +1707,11 @@ function render() {
       ? "Auto Parts in Lahore"
       : page.querySelector("h1")?.textContent || "Page not found") +
     " | Suzuki Auto Centre";
-  updateHero();
-  centreBrakeLabel(false);
+  mountFilm();
   updateCartCount();
+  updateCarButton();
+  if (document.activeElement !== searchField)
+    searchField.value = lists.includes(current) ? query.get("q") || "" : "";
   window.shopCustomer.loadAccount();
   window.shopCustomer.checkoutIdentity();
   for (const entry of document.querySelectorAll(".site-header a")) {
@@ -1778,37 +1735,210 @@ const siteMenu = document.querySelector("#site-menu");
 function openMenu(open) {
   siteMenu.hidden = !open;
   menuButton.setAttribute("aria-expanded", String(open));
-  menuButton.textContent = open ? "Close" : "Menu";
+  menuButton.querySelector("span").textContent = open ? "Close" : "Menu";
 }
-menuButton.addEventListener("click", () => openMenu(siteMenu.hidden));
+menuButton.addEventListener("click", () => {
+  closeAdded();
+  openMenu(siteMenu.hidden);
+});
 siteMenu.addEventListener("click", (event) => {
   if (event.target.closest("a")) openMenu(false);
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || siteMenu.hidden) return;
-  openMenu(false);
-  menuButton.focus();
+  if (event.key !== "Escape") return;
+  closeAdded();
+  if (!suggestions.hidden) {
+    searchField.focus();
+    hideSuggestions();
+  } else if (!siteMenu.hidden) {
+    openMenu(false);
+    menuButton.focus();
+  }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!searchForm.contains(event.target)) hideSuggestions();
+  if (!event.target.closest(".site-header")) openMenu(false);
+});
+
+// Results while you type: the part, its car and its price.
+function hideSuggestions() {
+  suggestions.hidden = true;
+}
+function showSuggestions() {
+  const q = searchField.value.trim();
+  const terms = searchTerms(q);
+  if (q.length < 2 || !terms.length || !items.length) return hideSuggestions();
+  const car = savedCar();
+  const found = items.filter((item) => matchesSearch(item, terms));
+  if (car) found.sort(nearestCar(car));
+  const groups = groupListings(found);
+  const kinds = directoryNames
+    .filter((name) => {
+      const label = searchText(departmentName(name) + " " + urduNames[name]);
+      return terms.every((term) => label.includes(term));
+    })
+    .slice(0, 2);
+  const part = (group) => {
+    const [item] = group;
+    const art = productPhoto(item);
+    return `<a class="suggest-part" href="${productHref(item)}"><span class="thumb">${art ? picture(art) : ""}</span>
+      <span><strong>${escapeHtml(item[1])}</strong><small>${escapeHtml(productVehicle(item) || "All makes")}</small></span>
+      <b>${group.length > 1 ? "<small>From</small> " : ""}${pkr.format(lowestPrice(group))}</b></a>`;
+  };
+  suggestions.innerHTML = groups.length
+    ? `${kinds.map((name) => `<a class="suggest-kind" href="${categoryHref(name)}"><strong>${escapeHtml(departmentName(name))}</strong><small>Category</small></a>`).join("")}
+      ${groups.slice(0, 5).map(part).join("")}
+      <a class="suggest-all" href="${escapeHtml(catalogUrl({ q }))}">See ${groups.length === 1 ? "the result" : `all ${groups.length} results`}</a>`
+    : `<p>No part matches “${escapeHtml(q)}”.</p><a class="suggest-all" href="${escapeHtml(whatsapp("Assalam o Alaikum. I am looking for this part: " + q))}">Ask for it on WhatsApp</a>`;
+  suggestions.hidden = false;
+}
+searchField.addEventListener("input", showSuggestions);
+searchField.addEventListener("focus", showSuggestions);
+searchForm.addEventListener("keydown", (event) => {
+  if (suggestions.hidden || !["ArrowDown", "ArrowUp"].includes(event.key))
+    return;
+  event.preventDefault();
+  const stops = [searchField, ...suggestions.querySelectorAll("a")];
+  const step = event.key === "ArrowDown" ? 1 : -1;
+  const at = stops.indexOf(document.activeElement);
+  stops[(at + step + stops.length) % stops.length].focus();
+});
+searchForm.addEventListener("focusout", (event) => {
+  if (event.relatedTarget && !searchForm.contains(event.relatedTarget))
+    hideSuggestions();
+});
+
+// "My car": pick a make, then a model. Two taps, then every page knows it.
+const carButton = document.querySelector(".car-button");
+const carDialog = document.querySelector("#car-dialog");
+function updateCarButton() {
+  const car = savedCar();
+  carButton.querySelector("span").textContent = car
+    ? (modelLabels.get(car.model) ?? car.model) || car.make
+    : "My car";
+  carButton.setAttribute(
+    "aria-label",
+    car
+      ? `Your car: ${carName(car)}. Change`
+      : "My car. Choose your make and model",
+  );
+}
+function openCarDialog(make = "") {
+  const car = savedCar();
+  const model = (name) => {
+    const count = partsFor({ make, model: name });
+    return `<button type="button" data-pick-model="${escapeHtml(name)}" data-pick-make="${escapeHtml(make)}"${car?.make === make && car.model === name ? ' aria-current="true"' : ""}><strong>${escapeHtml(modelLabels.get(name) ?? name)}</strong><span>${count ? plural(count, "part") : "Ask the shop"}</span></button>`;
+  };
+  carDialog.querySelector("[data-car-body]").innerHTML = make
+    ? `<button type="button" class="text-button" data-choose-car>All makes</button>
+      <h2 tabindex="-1">Which ${escapeHtml(make)}?</h2>
+      <div class="model-list">${makes[make].map(model).join("")}
+        <button type="button" data-pick-model="" data-pick-make="${escapeHtml(make)}"><strong>Any ${escapeHtml(make)}</strong><span>Show all models</span></button></div>`
+    : `<h2 tabindex="-1">Which car do you have?</h2>
+      ${car ? `<p class="car-now">${carIcon}<strong>${escapeHtml(carName(car))}</strong><button type="button" class="text-button" data-forget-car>Remove</button></p>` : ""}
+      <div class="make-list">${makeButtons(Object.keys(makes))}</div>
+      <p class="muted">We remember it on this device and show its parts first. Can’t see your car? <a href="${escapeHtml(whatsapp("Assalam o Alaikum. I need parts for this car:"))}">Ask on WhatsApp</a></p>`;
+  if (!carDialog.open) carDialog.showModal();
+  carDialog.querySelector("h2").focus();
+}
+carDialog.addEventListener("click", (event) => {
+  if (event.target === carDialog || event.target.closest("a"))
+    carDialog.close();
+});
+// Lists and product pages stay where they are and update for the new car.
+function changeCar(car) {
+  const vehicle = page.querySelector('.checkout [name="vehicle"]');
+  const before = vehicleNote();
+  carDialog.close();
+  saveCar(car);
+  const [current, query] = currentRoute();
+  if (vehicle) {
+    if (vehicle.value === before) vehicle.value = vehicleNote();
+    return;
+  }
+  if (["catalog", "category"].includes(current)) {
+    const keep = ["category", "q", "brand", "position", "sort"];
+    const address = catalogUrl(
+      Object.fromEntries(keep.map((name) => [name, query.get(name)])),
+    );
+    if (address !== location.pathname + location.search)
+      return navigate(address);
+  }
+  if (car && ["home", "vehicle", "vehicles"].includes(current))
+    return navigate(carHref(car));
+  renderInPlace();
+}
+
+// A small receipt after adding, so nobody has to leave the page to check.
+const addedPanel = document.querySelector("#added");
+let addedTimer;
+function closeAdded() {
+  clearTimeout(addedTimer);
+  addedPanel.hidden = true;
+}
+const closeLater = () => {
+  clearTimeout(addedTimer);
+  addedTimer = setTimeout(closeAdded, 7000);
+};
+function showAdded(id) {
+  const item = items.find((entry) => entry[0] === id);
+  const art = productPhoto(item);
+  const lines = orderLines();
+  const count = lines.reduce((sum, line) => sum + line.quantity, 0);
+  addedPanel.innerHTML = `<p class="added-head"><strong>Added to your cart</strong><button type="button" data-close-added aria-label="Close">&times;</button></p>
+    <div class="added-item"><span class="thumb">${art ? picture(art) : ""}</span><span><strong>${escapeHtml(item[1])}</strong><small>${escapeHtml([item[2], "Qty\u00a0" + getCart()[id]].filter(Boolean).join(" · "))}</small></span><b>${pkr.format(unitPrice(item))}</b></div>
+    <p class="added-sum"><span>${plural(count, "item")} in cart</span><strong>${pkr.format(orderTotal(lines))}</strong></p>
+    <div class="added-actions">${link("View cart", "/cart", "outline")}${link("Checkout", "/checkout")}</div>`;
+  addedPanel.hidden = false;
+  announcer.textContent = `${item[1]} added to cart. ${plural(count, "item")}, ${pkr.format(orderTotal(lines))}.`;
+  closeLater();
+}
+for (const name of ["pointerenter", "focusin"])
+  addedPanel.addEventListener(name, () => clearTimeout(addedTimer));
+addedPanel.addEventListener("pointerleave", closeLater);
+addedPanel.addEventListener("click", (event) => {
+  if (event.target.closest("a")) closeAdded();
 });
 
 const press = (buttons, chosen) => {
   for (const button of buttons)
     button.setAttribute("aria-pressed", String(button === chosen));
 };
-function updateBuyTotal(form) {
-  const total = form.querySelector("[data-buy-total]");
-  const input = form.elements.namedItem("quantity");
-  if (total && input?.validity.valid)
-    total.textContent = pkr.format(Number(total.dataset.price) * input.value);
-}
 const clickActions = {
   add(button) {
     const id = button.dataset.add;
-    const adding = !getCart()[id];
-    setQuantity(id, adding ? 1 : 0);
-    announcer.textContent =
-      button.dataset.name + (adding ? " added to cart" : " removed from cart");
+    setQuantity(id, 1);
+    if (currentRoute()[0] === "cart") renderInPlace();
+    showAdded(id);
+  },
+  adjust(button) {
+    const id = button.dataset.adjust;
+    const item = items.find((entry) => entry[0] === id);
+    const quantity = Number(button.dataset.to);
+    setQuantity(id, quantity);
+    announcer.textContent = quantity
+      ? `${item[1]}, quantity ${quantity}`
+      : `${item[1]} removed from cart`;
     if (currentRoute()[0] === "cart") renderInPlace();
   },
+  closeAdded,
+  chooseCar() {
+    openMenu(false);
+    openCarDialog();
+  },
+  chooseMake(button) {
+    openCarDialog(button.dataset.chooseMake);
+  },
+  pickMake(button) {
+    changeCar({
+      make: button.dataset.pickMake,
+      model: button.dataset.pickModel,
+    });
+  },
+  forgetCar() {
+    changeCar(null);
+  },
+  film: toggleFilm,
   cartSet(button) {
     const id = button.dataset.cartSet;
     const label = button.getAttribute("aria-label");
@@ -1826,45 +1956,9 @@ const clickActions = {
         Math.max(1, value + Number(button.dataset.quantityStep)),
       ),
     );
-    updateBuyTotal(button.form);
   },
   buyNow() {
     page.querySelector(".buy-form").requestSubmit();
-  },
-  productView(button) {
-    const gallery = button.closest(".gallery");
-    gallery
-      .querySelector("[data-product-image]")
-      .classList.toggle("closeup", button.dataset.productView === "1");
-    press(gallery.querySelectorAll("[data-product-view]"), button);
-  },
-  brake(button) {
-    Object.assign(hero, {
-      part: button.dataset.brake,
-      open: true,
-      picked: true,
-      code: "",
-    });
-    updateHero();
-    centreBrakeLabel(true);
-  },
-  brakeToggle() {
-    hero.open = !hero.open;
-    updateHero();
-  },
-  heroOption(button) {
-    const code = button.dataset.heroOption;
-    hero.code = code;
-    updateHero();
-    page.querySelector(`[data-hero-option="${CSS.escape(code)}"]`)?.focus();
-  },
-  popular(button) {
-    popularTab = button.dataset.popular;
-    press(page.querySelectorAll("[data-popular]"), button);
-    page.querySelector("[data-popular-grid]").innerHTML = popularItems()
-      .map(miniCard)
-      .join("");
-    updateCartCount();
   },
   returnTopic(button) {
     press(page.querySelectorAll("[data-return-topic]"), button);
@@ -1878,16 +1972,9 @@ const clickActions = {
     section.focus({ preventScroll: true });
   },
 };
-page.addEventListener("click", (event) => {
-  const button = event.target.closest("button");
+document.addEventListener("click", (event) => {
+  const button = event.target.closest?.("button");
   if (!button) return;
-  if (button.matches(".filter-toggle")) {
-    const open = page
-      .querySelector("#catalog-filters")
-      .classList.toggle("open");
-    button.setAttribute("aria-expanded", String(open));
-    return;
-  }
   const action = Object.keys(clickActions).find((name) =>
     Object.hasOwn(button.dataset, name),
   );
@@ -2007,21 +2094,19 @@ function addToCart(form) {
   if (!Number.isInteger(quantity) || quantity < 1) return;
   if (quantity > stockQuantity(id)) return;
   setQuantity(id, (getCart()[id] || 0) + quantity);
-  navigate("/cart");
+  showAdded(id);
 }
 function openCatalog(form) {
   const params = new URLSearchParams();
   for (const [name, value] of new FormData(form))
     if (String(value).trim()) params.set(name, String(value).trim());
-  if (form.dataset.filter !== "global")
-    sessionStorage.setItem(
-      "shop-vehicle",
-      ["year", "make", "model"]
-        .map((name) => params.get(name))
-        .filter(Boolean)
-        .join(" "),
-    );
   navigate(catalogUrl(Object.fromEntries(params)));
+}
+function findParts(form) {
+  const { make, model } = Object.fromEntries(new FormData(form));
+  if (!make) return openCarDialog();
+  saveCar({ make, model: model ?? "" });
+  navigate(carHref({ make, model }));
 }
 document.addEventListener("submit", (event) => {
   const form = event.target;
@@ -2031,25 +2116,14 @@ document.addEventListener("submit", (event) => {
   if (intent === "contact-query") sendInquiry(form);
   else if (intent === "review-order") sendOrder(form);
   else if (intent === "add-cart") addToCart(form);
+  else if (intent === "vehicle") findParts(form);
   else openCatalog(form);
 });
 
 page.addEventListener("input", (event) => {
   const field = event.target;
-  if (field.closest(".buy-form")) updateBuyTotal(field.form);
   if (field.getAttribute("aria-invalid") === "true")
     checkOrderField(field.form, field.name);
-  if (!field.matches("[data-directory-search]")) return;
-  const query = field.value.trim().toLowerCase();
-  const cards = [...page.querySelectorAll("[data-directory-name]")];
-  for (const card of cards)
-    card.hidden = !card.dataset.directoryName.toLowerCase().includes(query);
-  const more = page.querySelector("[data-directory-more]");
-  if (more)
-    more.hidden = !more.querySelector("[data-directory-name]:not([hidden])");
-  page.querySelector("[data-directory-empty]").hidden = cards.some(
-    (card) => !card.hidden,
-  );
 });
 page.addEventListener("change", (event) => {
   const field = event.target;
@@ -2063,32 +2137,32 @@ page.addEventListener("change", (event) => {
       : "Pickup in Lahore";
     return;
   }
-  if (form.matches("[data-hero-form]")) {
-    hero[field.name] = field.value;
-    hero.code = "";
-    if (field.name === "make") {
-      hero.model = makes[hero.make]?.[0] ?? "";
-      form.elements.namedItem("model").innerHTML = options(
-        makes[hero.make] ?? [],
-        hero.model,
-        "Any model",
-      );
-    }
-    updateHero();
+  if (form.matches("[data-finder]")) {
+    if (field.name !== "make") return;
+    const model = form.elements.namedItem("model");
+    model.innerHTML = options(makes[field.value] ?? [], "", "Any model");
+    model.disabled = !field.value;
     return;
   }
-  if (form.id === "catalog-filters") {
-    if (field.name === "make") form.elements.namedItem("model").value = "";
-    form.requestSubmit();
-  }
+  if (form.id === "catalog-filters") form.requestSubmit();
 });
 
 let lastRoute = "";
-function navigate(address) {
+function navigate(address, from) {
   const here = location.pathname + location.search + location.hash;
   if (address === here) return;
   history.pushState(null, "", address);
-  showPage();
+  if (!document.startViewTransition || calm.matches || document.hidden)
+    return showPage();
+  // The photo you tapped grows into the product page.
+  const photo =
+    address.startsWith("/product/") &&
+    from?.closest(".card, .cart-line")?.querySelector(".tile");
+  for (const old of page.querySelectorAll(".stage"))
+    old.style.viewTransitionName = "none";
+  if (photo) photo.style.viewTransitionName = "part";
+  const change = document.startViewTransition(() => showPage());
+  for (const step of [change.ready, change.finished]) step.catch(() => {});
 }
 document.addEventListener("click", (event) => {
   const anchor = event.target.closest?.("a[href]");
@@ -2096,10 +2170,14 @@ document.addEventListener("click", (event) => {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   if (anchor.target || !isShopPage(anchor)) return;
   event.preventDefault();
+  if (anchor.dataset.make)
+    saveCar({ make: anchor.dataset.make, model: anchor.dataset.model });
   const address = anchor.pathname + anchor.search + anchor.hash;
-  if (address === location.pathname + location.search + location.hash)
+  if (address === location.pathname + location.search + location.hash) {
+    openMenu(false);
+    hideSuggestions();
     window.scrollTo(0, 0);
-  else navigate(address);
+  } else navigate(address, anchor);
 });
 window.addEventListener("popstate", () => {
   const moved = followOldLink();
@@ -2108,22 +2186,19 @@ window.addEventListener("popstate", () => {
 });
 function showPage(returning = false) {
   const [current] = currentRoute();
-  const lists = ["catalog", "category", "vehicle"];
   const field = document.activeElement;
   openMenu(false);
+  hideSuggestions();
+  closeAdded();
+  if (carDialog.open) carDialog.close();
   // Changing a filter keeps your place in the list.
   if (
     lists.includes(current) &&
     lists.includes(lastRoute) &&
     field?.closest("#catalog-filters")
-  ) {
-    const open = page.querySelector("#catalog-filters").matches(".open");
+  )
     renderInPlace(`#catalog-filters [name="${field.name}"]`);
-    if (open) page.querySelector(".filter-toggle").click();
-    page
-      .querySelector(`#catalog-filters [name="${field.name}"]`)
-      ?.focus({ preventScroll: true });
-  } else {
+  else {
     render();
     // Going back returns to where you were; a new page starts at the top.
     if (!returning) window.scrollTo(0, 0);
@@ -2203,6 +2278,12 @@ function applyShopData({
   );
 }
 async function loadShop() {
+  // The home page shows its film and car picker while the catalog loads.
+  if (currentRoute()[0] === "home") {
+    page.querySelector(".loading")?.classList.add("under-hero");
+    page.insertAdjacentHTML("afterbegin", heroSection());
+    mountFilm();
+  }
   let loaded = false;
   try {
     const response = await fetch("/api/shop-data", { cache: "no-store" });
@@ -2220,7 +2301,17 @@ async function loadShop() {
     accountRoutes.includes(current) ||
     Object.hasOwn(policies, current)
   ) {
+    // Keep a car that was picked before the catalog arrived.
+    const early = page.querySelector("[data-finder]");
+    const picked = early && Object.fromEntries(new FormData(early));
     render();
+    const finder = page.querySelector("[data-finder]");
+    if (finder && picked?.make) {
+      const { make, model } = finder.elements;
+      make.value = picked.make;
+      make.dispatchEvent(new Event("change", { bubbles: true }));
+      model.value = picked.model ?? "";
+    }
     return;
   }
   page.innerHTML = `<div class="shell page">${pageHead("Parts catalog temporarily unavailable", `Call ${phoneLabel} for price and fitment help.`)}<div class="row"><button type="button" class="btn red" data-retry>Try again</button>${link("WhatsApp", whatsapp(), "outline")}</div></div>`;
