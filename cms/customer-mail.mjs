@@ -17,7 +17,7 @@ function settings() {
 }
 
 async function deliver(email, purpose, token, checkout, config) {
-  const link = new URL('/design-preview/index.html',config.origin)
+  const link = new URL('/',config.origin)
   link.hash = purpose + '?token=' + token + (checkout ? '&next=checkout' : '')
   const title = purpose === 'verify' ? 'Verify your email' : 'Reset your password'
   const expiry = purpose === 'verify' ? '24 hours' : '30 minutes'
