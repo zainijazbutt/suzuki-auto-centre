@@ -10,7 +10,8 @@ const nextConfig: NextConfig = {
       {source: "/design-preview/index.html", destination: "/", permanent: false},
     ];
   },
-  // The shop's files live in public/design-preview; visitors never see that folder.
+  // Pages come finished from src/app/storefront; their styles, scripts and
+  // pictures live in public/design-preview. Visitors see neither folder name.
   async rewrites() {
     const folder = "/design-preview";
     const pages = [
@@ -20,18 +21,28 @@ const nextConfig: NextConfig = {
       "account", "register", "track", "forgot", "reset", "verify", "resend",
     ];
     const shop = [
-      "/", "/:page(" + pages.join("|") + ")",
+      "/:page(" + pages.join("|") + ")",
       "/product/:slug", "/category/:slug", "/blog/:slug", "/vehicles/:make/:model",
     ];
     return {
       beforeFiles: [
-        ...shop.map((source) => ({source, destination: folder + "/index.html"})),
-        {source: "/:file(store\\.css|customer\\.js|preview\\.js)", destination: folder + "/:file"},
+        {source: "/", destination: "/storefront"},
+        ...shop.map((source) => ({source, destination: "/storefront" + source.replace(/\(.*\)/, "")})),
+        {source: "/:file(store\\.css|pages\\.js|customer\\.js|motion\\.js|preview\\.js)", destination: folder + "/:file"},
         {source: "/assets/:path*", destination: folder + "/assets/:path*"},
       ],
       afterFiles: [],
-      fallback: [],
+      // Any other address gets the shop's own "Page not found".
+      fallback: [{source: "/:path*", destination: "/storefront/:path*"}],
     };
+  },
+  // Photos, film and fonts are kept by the browser for a day, then checked again.
+  async headers() {
+    if (process.env.NODE_ENV !== "production") return [];
+    return [{
+      source: "/assets/:path*",
+      headers: [{key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800"}],
+    }];
   },
   devIndicators: false,
   cacheComponents: true,
