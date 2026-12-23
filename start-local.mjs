@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -9,6 +9,8 @@ const cmsOnly = process.argv.includes("--cms");
 const url = cmsOnly ? "http://127.0.0.1:3003/admin" : "http://127.0.0.1:3002/";
 const next = resolve("node_modules/next/dist/bin/next");
 if (!existsSync(next)) throw new Error("Install dependencies with npm ci in the shop directory.");
+// SQLite cannot create its own folder, and Git does not keep an empty one.
+mkdirSync("cms/data", {recursive:true});
 if (!existsSync("cms/.env.local")) {
   if (existsSync("cms/data/store.sqlite")) throw new Error("Restore cms/.env.local for this existing store.");
   writeFileSync("cms/.env.local", "PAYLOAD_SECRET=" + randomBytes(48).toString("hex"), {flag:"wx"});
