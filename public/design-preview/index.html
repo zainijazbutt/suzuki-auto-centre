@@ -4,100 +4,134 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
+    <meta name="theme-color" content="#0d0e10" />
     <title>Auto Parts in Lahore | Suzuki Auto Centre</title>
-    <link rel="stylesheet" href="preview.css" />
-    <link rel="stylesheet" href="shop.css" />
+    <link
+      rel="preload"
+      href="assets/mona-sans.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="store.css" />
     <link rel="icon" href="/store-mark.svg" />
     <script src="customer.js" defer></script>
     <script src="preview.js" defer></script>
-    <link rel="stylesheet" href="retail.css">
   </head>
   <body>
-    <nav class="utility-nav" aria-label="Store information">
-      <div class="shell">
-        <a class="counter-location" href="#contact">Sabzazar, Lahore &nbsp; · &nbsp; +92 323 8049787</a>
-        <a href="#blogs">Blogs</a>
-        <a href="#about">About Us</a>
-        <a href="#contact">Contact Us</a>
-        <a href="#track">Track order</a>
-        <a href="#account">My Account</a>
-      </div>
-    </nav>
-    <header class="header">
-      <div class="shell header-inner">
-        <a href="#home" class="brand"
-          ><span class="brand-mark" aria-hidden="true">BB</span
-          ><span>Suzuki Auto Centre<small>BUTT BROTHERS</small></span></a
-        >
-        <form class="header-search" data-filter="global">
-          <div class="parts-search">
-            <input
-              type="search"
-              name="q"
-              aria-label="Search by part, part number or vehicle"
-              placeholder="Search part, part number or vehicle"
-            />
-            <button class="button" type="submit">Search</button>
-          </div>
-        </form>
-        <div class="header-actions">
-          <a
-            class="header-whatsapp"
-            href="https://wa.me/923238049787"
-            aria-label="Chat on WhatsApp at +92 323-8049787"
-          >
-            <img src="assets/whatsapp-icon.png" alt="" width="24" height="24" />
-          </a>
-          <a href="#cart" class="header-cart"
-            >Cart <span data-cart-count>0</span></a
-          >
+    <header class="site-header">
+      <div class="utility">
+        <div class="shell">
+          <a href="#contact">Near Bijli Ghar, Sabzazar, Lahore</a>
+          <a href="tel:+923238049787">+92 323 8049787</a>
+          <nav aria-label="Orders and help">
+            <a href="https://wa.me/923238049787">WhatsApp</a>
+            <a href="#track">Track order</a>
+            <a href="#account">My account</a>
+          </nav>
         </div>
       </div>
-      <div class="header-menu">
-        <nav class="shell" aria-label="Main navigation">
-          <details class="department-menu">
-            <summary>All categories</summary>
-            <div class="department-panel" id="header-departments"></div>
-          </details>
-          <a href="#catalog">All products</a>
-          <a href="#vehicles">Shop by vehicle</a>
-          <a href="#category?category=Brake%20Pads">Brakes</a>
-          <a href="#category?category=Bearings">Bearings</a>
-          <a href="#category?category=Spark%20Plugs">Ignition</a>
-          <a href="#category?category=Engine%20Oils">Engine oils</a>
-          <a href="#category?category=Lighting">Head Lights</a>
-          <a href="#category?category=Axle%20%26%20CV%20Joints"
-            >CV Joints</a
+      <div class="shell masthead">
+        <a
+          href="#home"
+          class="brand"
+          aria-label="Suzuki Auto Centre, Butt Brothers, home"
+        >
+          <span>Suzuki Auto Centre</span><small>Butt Brothers</small>
+        </a>
+        <form class="site-search" data-filter="global" role="search">
+          <input
+            type="search"
+            name="q"
+            aria-label="Search by part, part number or vehicle"
+            placeholder="Part name, number or car"
+          />
+          <button type="submit" aria-label="Search">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="8.5" cy="8.5" r="6" />
+              <path d="M13 13l5 5" />
+            </svg>
+          </button>
+        </form>
+        <nav class="main-nav" aria-label="Main navigation">
+          <a href="#categories">All parts</a>
+          <a href="#vehicles">Shop by car</a>
+          <a href="#blogs">Blog</a>
+          <a href="#about">About</a>
+          <a href="#contact">Contact</a>
+          <button
+            type="button"
+            class="menu-button"
+            aria-expanded="false"
+            aria-controls="site-menu"
           >
+            Menu
+          </button>
+          <a href="#cart" class="cart-link"
+            >Cart <span data-cart-count>0</span></a
+          >
+        </nav>
+        <nav id="site-menu" class="site-menu" aria-label="Menu" hidden>
+          <a href="#categories">All parts</a>
+          <a href="#vehicles">Shop by car</a>
+          <a href="#blogs">Blog</a>
+          <a href="#about">About us</a>
+          <a href="#contact">Contact us</a>
+          <a href="#track">Track order</a>
+          <a href="#account">My account</a>
+          <a href="#shipping">Shipping</a>
+          <a href="#returns">Returns</a>
         </nav>
       </div>
     </header>
-    <main id="page" class="shell" tabindex="-1"><p class="loading" role="status">Loading parts…</p></main>
-    <footer>
+    <main id="page" tabindex="-1">
+      <p class="shell loading" role="status">Loading parts…</p>
+    </main>
+    <p class="sr-only" role="status" data-announce></p>
+    <footer class="site-footer">
       <div class="shell footer-grid">
-        <div>
+        <div class="footer-brand">
           <a class="brand" href="#home"
-            ><span class="brand-mark" aria-hidden="true">BB</span
-            ><span>Suzuki Auto Centre<small>BUTT BROTHERS</small></span></a
+            ><span>Suzuki Auto Centre</span><small>Butt Brothers</small></a
           >
-          <p>Near Bijli Ghar, Sabzazar,<br />Multan Road, Lahore</p>
+          <p>Replacement parts for Suzuki, Toyota, Honda and more.</p>
         </div>
-        <div>
+        <nav aria-label="Find parts">
           <h2>Find parts</h2>
-          <a href="#catalog">Parts catalog</a
-          ><a href="#vehicles">Shop by vehicle</a
-          ><a href="#categories">Categories</a
-          ><a href="#fitment">Fitment help</a>
-        </div>
-        <div>
+          <a href="#catalog">Parts catalog</a>
+          <a href="#categories">Categories</a>
+          <a href="#vehicles">Shop by vehicle</a>
+          <a href="#fitment">Fitment help</a>
+        </nav>
+        <nav aria-label="Shop support">
           <h2>Shop support</h2>
-          <a href="#track">Track order</a><a href="#contact">Contact</a><a href="#faq">FAQs</a
-          ><a href="#shipping">Shipping</a><a href="#returns">Returns</a>
-        </div>
-        <div>
+          <a href="#track">Track order</a>
+          <a href="#faq">FAQs</a>
+          <a href="#shipping">Shipping</a>
+          <a href="#returns">Returns</a>
+        </nav>
+        <nav aria-label="Information">
           <h2>Information</h2>
-          <a href="#about">About us</a><a href="#privacy">Privacy policy</a
-          ><a href="#terms">Terms &amp; conditions</a>
+          <a href="#about">About us</a>
+          <a href="#blogs">Blog</a>
+          <a href="#privacy">Privacy policy</a>
+          <a href="#terms">Terms &amp; conditions</a>
+        </nav>
+        <div>
+          <h2>Contact</h2>
+          <a href="tel:+923238049787">+92 323 8049787</a>
+          <a href="https://wa.me/923238049787">WhatsApp</a>
+          <address>Near Bijli Ghar, Sabzazar,<br />Multan Road, Lahore</address>
+          <a href="#contact">Map and directions</a>
         </div>
       </div>
     </footer>

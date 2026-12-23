@@ -1,10 +1,11 @@
 @font-face {
   font-family: DM;
-  src: url(/design-preview/assets/dm-sans.woff2);
+  src: url(/design-preview/assets/mona-sans.woff2);
+  font-weight: 200 900;
 }
 @font-face {
   font-family: Bar;
-  src: url(/design-preview/assets/barlow-condensed-700.woff2);
+  src: url(/design-preview/assets/mona-sans.woff2);
   font-weight: 700;
 }
 * {
@@ -19,9 +20,9 @@ dd {
   margin: 0;
 }
 body {
-  --red: #e72131;
-  --ink: #111723;
-  --line: #dfe3e9;
+  --red: #d3141b;
+  --ink: #121315;
+  --line: #d9dcdf;
   color: var(--ink);
   font:
     15px DM,
@@ -67,7 +68,7 @@ footer,
 .hero,
 .intro,
 .help {
-  background: #101621;
+  background: #0d0e10;
   color: white;
 }
 .top .wrap,
@@ -184,7 +185,7 @@ nav [aria-current]:after {
   transform: translateY(-2px);
 }
 .wa {
-  background: #138750;
+  background: #1b1d20;
   height: 44px;
   padding: 0 17px;
   gap: 8px;
@@ -197,12 +198,12 @@ nav [aria-current]:after {
     no-repeat;
 }
 .wa:hover {
-  background: #09653b;
+  background: #3a3f45;
 }
 .hero {
   position: relative;
   isolation: isolate;
-  background: #090e16;
+  background: #0d0e10;
   overflow: hidden;
 }
 .photo,
@@ -218,7 +219,7 @@ nav [aria-current]:after {
   filter: saturate(0.42);
 }
 .photo:after {
-  background: linear-gradient(90deg, #090e16, transparent 42%);
+  background: linear-gradient(90deg, #0d0e10, transparent 42%);
 }
 .hero:before {
   position: absolute;
@@ -226,8 +227,8 @@ nav [aria-current]:after {
   inset: 0;
   z-index: 0;
   background:
-    linear-gradient(90deg, #090e16 30%, transparent 66%),
-    linear-gradient(0deg, #090e1699, transparent 35%);
+    linear-gradient(90deg, #0d0e10 30%, transparent 66%),
+    linear-gradient(0deg, #0d0e1099, transparent 35%);
 }
 .stage {
   position: relative;
@@ -479,9 +480,9 @@ footer p {
 }
 .intro {
   background:
-    linear-gradient(90deg, #101621 32%, #10162144),
+    linear-gradient(90deg, #0d0e10 32%, #0d0e1044),
     url(/design-preview/assets/workshop-rotor.webp) right 47%/65% auto no-repeat
-      #101621;
+      #0d0e10;
   padding: 36px 0 45px;
 }
 .intro .crumb {
@@ -549,7 +550,7 @@ footer p {
   font-size: 24px;
 }
 .help {
-  background: #141c29;
+  background: #1b1d20;
 }
 .help a {
   font-weight: bold;
@@ -793,8 +794,8 @@ footer p {
   }
   .hero:before {
     background:
-      linear-gradient(#090e16 27%, transparent 66%),
-      linear-gradient(90deg, #090e16aa, transparent);
+      linear-gradient(#0d0e10 27%, transparent 66%),
+      linear-gradient(90deg, #0d0e10aa, transparent);
   }
   .controls {
     bottom: 44px;
