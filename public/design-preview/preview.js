@@ -1,28 +1,3 @@
-function resolveShopLink() {
-  const params = new URLSearchParams(location.search);
-  const view = params.get("view");
-  if (!view || location.hash) return;
-  params.delete("view");
-  if (view === "product") {
-    const codes = new Map([
-      ["wagon-r-acer-brake-pads", "acer"],
-      ["wagon-r-mk-brake-pads", "mk"],
-      ["wagon-r-sml-brake-pads", "sml"],
-      ["bearings", "wheel-bearings"],
-      ["alto-660-brake-discs", "alto"],
-      ["civic-reborn-brake-discs", "civic"],
-    ]);
-    const slug = params.get("slug");
-    params.set("id", codes.get(slug) || slug);
-    params.delete("slug");
-  }
-  history.replaceState(
-    null,
-    "",
-    location.pathname + "#" + view + (params.size ? "?" + params : ""),
-  );
-}
-resolveShopLink();
 const productInfo = new Map();
 const items = [];
 const articles = [];
@@ -38,10 +13,59 @@ const categoryLabel = (name) => {
   if (name === "Axle & CV Joints") return "CV Joints";
   return name.replace(/^Break /, "Brake ");
 };
+// "Wagon R Brake Pads" becomes "wagon-r-brake-pads".
+const slugOf = (text) =>
+  String(text)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+const findSlug = (names, slug) =>
+  names.find((name) => slugOf(name) === slug) ?? "";
+function readPart(part) {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
+}
+const oldProductSlugs = new Map([
+  ["wagon-r-acer-brake-pads", "acer"],
+  ["wagon-r-mk-brake-pads", "mk"],
+  ["wagon-r-sml-brake-pads", "sml"],
+  ["bearings", "wheel-bearings"],
+  ["alto-660-brake-discs", "alto"],
+  ["civic-reborn-brake-discs", "civic"],
+]);
+const productSlugs = new Map();
+const productSlug = (item) => productSlugs.get(item[0]);
+function nameProducts() {
+  productSlugs.clear();
+  const taken = new Set();
+  for (const item of items) {
+    let slug = slugOf(item[1] + " " + item[2]) || slugOf(item[0]);
+    if (!slug || taken.has(slug))
+      slug = (slug ? slug + "-" : "") + encodeURIComponent(item[0]);
+    taken.add(slug);
+    productSlugs.set(item[0], slug);
+  }
+}
+const findProduct = (slug) =>
+  items.find((item) => productSlug(item) === slug) ??
+  items.find((item) => item[0] === slug) ??
+  items.find((item) => item[0] === oldProductSlugs.get(slug));
+const findCategory = (slug) => {
+  const names = [
+    ...new Set([...directoryNames, ...items.map((item) => item[5])]),
+  ];
+  return (
+    names.find((name) => slugOf(departmentName(name)) === slug) ??
+    findSlug(names, slug)
+  );
+};
 function shopImage(name) {
   return name.startsWith("upload-")
     ? "/api/shop-photo?name=" + encodeURIComponent(name)
-    : "assets/" + encodeURIComponent(name);
+    : "/assets/" + encodeURIComponent(name);
 }
 function productPhoto(item) {
   const image = productInfo.get(item[0])?.image;
@@ -155,7 +179,7 @@ const modelLabels = new Map([
 const link = (label, href, style = "red") =>
   `<a class="btn ${style}" href="${escapeHtml(href)}">${label}</a>`;
 const crumbs = (...trail) =>
-  `<nav class="crumbs" aria-label="Breadcrumb"><a href="#home">Home</a>${trail
+  `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a>${trail
     .map(
       (step) =>
         `<span aria-hidden="true">/</span>${
@@ -218,7 +242,7 @@ const optionName = (item) =>
   categoryLabel(item[5]);
 const sampleTag = (item) =>
   isVerified(item) ? "" : '<span class="tag">Sample listing</span>';
-const productHref = (item) => "#product?id=" + encodeURIComponent(item[0]);
+const productHref = (item) => "/product/" + productSlug(item);
 
 function tile(item, extra = "") {
   const art = productPhoto(item);
@@ -523,14 +547,14 @@ function heroSection() {
               ${part.layers
                 .map(
                   ([image, x, y]) =>
-                    `<img src="assets/${image}.webp" alt="" style="--tx:${x}%;--ty:${y}%">`,
+                    `<img src="/assets/${image}.webp" alt="" style="--tx:${x}%;--ty:${y}%">`,
                 )
                 .join("")}
               <button type="button" tabindex="-1" aria-hidden="true" data-brake="${part.key}" style="left:${part.box[0]}%;top:${part.box[1]}%;width:${part.box[2]}%;height:${part.box[3]}%"></button>
             </div>`,
               )
               .join("")}
-            <img class="brake-whole" src="assets/hero-assembled.webp" alt="">
+            <img class="brake-whole" src="/assets/hero-assembled.webp" alt="">
           </div>
           <div class="brake-labels" role="group" aria-label="Front brake parts">
             ${brakeParts
@@ -570,7 +594,7 @@ function heroPanel(part) {
   return `<div aria-live="polite">
       <div class="pick-name">${heading}</div>
       <p>${exact ? "For " + car : escapeHtml(chosen[1]) + ", all makes"}</p>
-      <p class="muted">${more ? `<a href="#catalog?${new URLSearchParams({ make: hero.make, model: hero.model, category: part.category })}">See all ${list.length} options</a>` : "Confirm fitment with the shop"}</p>
+      <p class="muted">${more ? `<a href="/catalog?${new URLSearchParams({ make: hero.make, model: hero.model, category: part.category })}">See all ${list.length} options</a>` : "Confirm fitment with the shop"}</p>
     </div>
     <div class="pick-options" role="group" aria-label="Choose an option">
       ${shown
@@ -658,7 +682,7 @@ function popularSection() {
       <div class="switch" role="group" aria-label="Choose a list">${tabs.map((name) => `<button type="button" data-popular="${name}" aria-pressed="${name === popularTab}">${name}</button>`).join("")}</div>
     </div>
     <div class="mini-grid" data-popular-grid>${popularItems().map(miniCard).join("")}</div>
-    <p class="after-grid"><a href="#catalog">View the full catalog</a></p>
+    <p class="after-grid"><a href="/catalog">View the full catalog</a></p>
   </div></section>`;
 }
 // Departments that already have products come first.
@@ -667,7 +691,7 @@ const stockedFirst = () =>
   [...directoryNames].sort(
     (a, b) => Number(countIn(b) > 0) - Number(countIn(a) > 0),
   );
-const categoryHref = (name) => "#category?category=" + encodeURIComponent(name);
+const categoryHref = (name) => "/category/" + slugOf(departmentName(name));
 function categoryTile(name) {
   const art = directoryPhotos[name] ?? categoryArt[name];
   return `<a class="tile category-tile" href="${categoryHref(name)}" data-directory-name="${escapeHtml(departmentName(name))}">
@@ -688,8 +712,8 @@ function makersSection() {
     <div class="makers-top">
       <div><h2>${escapeHtml(group[0][1])}, ${countWords[list.length]} makers</h2>
         <p>The same part from different manufacturers. Compare the price and stock, then confirm the part number with our counter.</p>
-        ${link("Compare all " + countWords[list.length], "#compare", "ghost")}</div>
-      <img src="assets/part-pads.webp" alt="" width="880" height="728" loading="lazy">
+        ${link("Compare all " + countWords[list.length], "/compare", "ghost")}</div>
+      <img src="/assets/part-pads.webp" alt="" width="880" height="728" loading="lazy">
     </div>
     <div class="makers-grid">${list
       .map(
@@ -739,11 +763,11 @@ const makeTiles = () =>
   ["Toyota", "Honda", "Suzuki", "Hyundai", "Kia", "MG"]
     .map(
       (make) =>
-        `<a href="#catalog?make=${encodeURIComponent(make)}"><img src="assets/brand-${make.toLowerCase()}.png" alt="" width="168" height="168" loading="lazy"><span>${make}</span></a>`,
+        `<a href="/catalog?make=${encodeURIComponent(make)}"><img src="/assets/brand-${make.toLowerCase()}.png" alt="" width="168" height="168" loading="lazy"><span>${make}</span></a>`,
     )
     .join("");
 const guideCard = (article, level = "h3") =>
-  `<a class="guide" href="#article?id=${encodeURIComponent(article.id)}">
+  `<a class="guide" href="/blog/${encodeURIComponent(article.id)}">
     <span class="tile">${picture([article.image, 950, 633])}</span>
     <span class="topic">${escapeHtml(article.topic)}</span>
     <${level}>${escapeHtml(article.title)}</${level}>
@@ -755,7 +779,7 @@ function home() {
   const tiles = stockedFirst().slice(0, 8);
   return `${heroSection()}
   <section class="band ground tight-top" aria-labelledby="category-title"><div class="shell">
-    <div class="section-head"><h2 id="category-title">Shop by category</h2><a href="#categories">All ${directoryNames.length} categories</a></div>
+    <div class="section-head"><h2 id="category-title">Shop by category</h2><a href="/categories">All ${directoryNames.length} categories</a></div>
     <div class="category-grid">${tiles.map(categoryTile).join("")}</div>
   </div></section>
   ${popularSection()}
@@ -765,7 +789,9 @@ function home() {
     bannerSlides.length
       ? `<section class="band" aria-label="Shop highlights"><div class="shell promo-grid">${bannerSlides
           .map(
-            (slide) => `<a class="promo" href="${escapeHtml(slide.href)}">
+            (
+              slide,
+            ) => `<a class="promo" href="${escapeHtml(bannerHref(slide.href))}">
       <span class="tile">${picture([slide.image, 1440, 960])}</span>
       <span class="topic">${slide.label}</span><h2>${slide.title}</h2><span class="muted">${slide.text}</span><span class="more">${slide.action}</span></a>`,
           )
@@ -773,13 +799,13 @@ function home() {
       : ""
   }
   <section class="band ground" aria-labelledby="makes-title"><div class="shell">
-    <div class="section-head"><h2 id="makes-title">Shop by brand</h2><a href="#vehicles">All models</a></div>
+    <div class="section-head"><h2 id="makes-title">Shop by brand</h2><a href="/vehicles">All models</a></div>
     <div class="make-grid">${makeTiles()}</div>
   </div></section>
   ${
     articles.length
       ? `<section class="band" aria-labelledby="guides-title"><div class="shell">
-    <div class="section-head"><h2 id="guides-title">From the blog</h2><a href="#blogs">View all guides</a></div>
+    <div class="section-head"><h2 id="guides-title">From the blog</h2><a href="/blog">View all guides</a></div>
     <div class="guide-grid four">${articles
       .slice(0, 4)
       .map((article) => guideCard(article))
@@ -788,10 +814,10 @@ function home() {
       : ""
   }
   <section class="help-band" aria-label="Help with your order"><div class="shell">
-    <a href="#fitment"><strong>Fitment help</strong><span>Model year, engine and part number</span></a>
-    <a href="#shipping"><strong>Delivery &amp; pickup</strong><span>Request a destination quote</span></a>
-    <a href="#returns"><strong>Returns</strong><span>Eligibility and process</span></a>
-    <a href="#contact"><strong>Visit the parts counter</strong><span>Sabzazar, Multan Road, Lahore</span></a>
+    <a href="/fitment"><strong>Fitment help</strong><span>Model year, engine and part number</span></a>
+    <a href="/shipping"><strong>Delivery &amp; pickup</strong><span>Request a destination quote</span></a>
+    <a href="/returns"><strong>Returns</strong><span>Eligibility and process</span></a>
+    <a href="/contact"><strong>Visit the parts counter</strong><span>Sabzazar, Multan Road, Lahore</span></a>
   </div></section>`;
 }
 
@@ -844,9 +870,12 @@ function catalogUrl(filters) {
   const params = new URLSearchParams(
     Object.entries(filters).filter(([, value]) => value),
   );
-  const route =
-    filters.category && !filters.make && !filters.q ? "category" : "catalog";
-  return "#" + route + (params.size ? "?" + params : "");
+  let path = "/catalog";
+  if (filters.category && !filters.make && !filters.q) {
+    path = categoryHref(filters.category);
+    params.delete("category");
+  }
+  return path + (params.size ? "?" + params : "");
 }
 function pagination(filters, current, total) {
   if (total < 2) return "";
@@ -908,7 +937,7 @@ function listingCard(group) {
       .join("")}</div></article>`;
 }
 const emptyState = () =>
-  `<div class="empty"><h2>No matching parts</h2><p>Try a shorter search or clear the filters. The shop can also help identify your part.</p><div class="row">${link("Clear filters", "#catalog", "dark")}${link("Ask on WhatsApp", whatsapp(), "outline")}</div></div>`;
+  `<div class="empty"><h2>No matching parts</h2><p>Try a shorter search or clear the filters. The shop can also help identify your part.</p><div class="row">${link("Clear filters", "/catalog", "dark")}${link("Ask on WhatsApp", whatsapp(), "outline")}</div></div>`;
 
 function catalog(query, mode = "catalog") {
   const category =
@@ -987,7 +1016,7 @@ function catalog(query, mode = "catalog") {
     `<label><span>${label}</span><select name="${name}">${body}</select></label>`;
   const active = [make, model, brand, year, position, q].filter(Boolean).length;
   return `<div class="shell page">
-    ${category ? crumbs(["All parts", "#categories"], title) : crumbs(title)}
+    ${category ? crumbs(["All parts", "/categories"], title) : crumbs(title)}
     <div class="page-head"><div class="title-row"><h1>${escapeHtml(title)}</h1>${category ? urdu(category, "big") : ""}</div>
       ${
         car
@@ -1076,7 +1105,7 @@ function smallOffer(item, note) {
 function product(query) {
   const item = items.find((entry) => entry[0] === query.get("id"));
   if (!item)
-    return `<div class="shell page">${crumbs(["All parts", "#categories"], "Not found")}${pageHead("Part not found")}${emptyState()}</div>`;
+    return `<div class="shell page">${crumbs(["All parts", "/categories"], "Not found")}${pageHead("Part not found")}${emptyState()}</div>`;
   const details = productInfo.get(item[0]) || {};
   const family = items.filter(
     (entry) => entry[1] === item[1] && entry[5] === item[5],
@@ -1109,14 +1138,14 @@ function product(query) {
       <b>${pkr.format(unitPrice(entry))}</b></a>`;
   };
   return `<div class="shell page product-page">
-    ${crumbs(["All parts", "#categories"], [departmentName(item[5]), categoryHref(item[5])], item[1])}
+    ${crumbs(["All parts", "/categories"], [departmentName(item[5]), categoryHref(item[5])], item[1])}
     <div class="buy-grid">
       <div class="buy-photo">${gallery(item)}</div>
       <div class="buy-info">
         <h1>${escapeHtml(item[1])}</h1>
         ${urdu(item[5], "under")}
         <p class="sku">${details.verified ? "SKU" : "Sample SKU"} <strong>${escapeHtml(sku)}</strong>${details.partNumber ? " · Part " + escapeHtml(details.partNumber) : ""}</p>
-        <p class="fit-line"><span>${productVehicle(item) ? "Listed for " + escapeHtml(productVehicle(item)) : "Ask us if it fits your car"}${details.yearFrom || details.yearTo ? `, ${details.yearFrom ?? "earlier"} to ${details.yearTo ?? "now"}` : ""}</span><a href="#vehicles">Change car</a></p>
+        <p class="fit-line"><span>${productVehicle(item) ? "Listed for " + escapeHtml(productVehicle(item)) : "Ask us if it fits your car"}${details.yearFrom || details.yearTo ? `, ${details.yearFrom ?? "earlier"} to ${details.yearTo ?? "now"}` : ""}</span><a href="/vehicles">Change car</a></p>
         <div class="choices" role="group" aria-label="${family.length > 1 ? "Choose a manufacturer" : "Price"}">
           <h2>${family.length > 1 ? "Choose a manufacturer" : "Price"}</h2>${family.map(choice).join("")}</div>
         <form class="buy-form" data-filter="add-cart" data-id="${escapeHtml(item[0])}">
@@ -1132,8 +1161,8 @@ function product(query) {
         </form>
         <a class="btn outline wide" href="${escapeHtml(whatsapp(message))}">Ask on WhatsApp</a>
         <ul class="buy-notes">
-          <li>Pickup in Lahore, or a delivery quote for your city. <a href="#shipping">Shipping</a></li>
-          <li>Doesn’t fit? Check the <a href="#returns">return policy</a> before you order.</li>
+          <li>Pickup in Lahore, or a delivery quote for your city. <a href="/shipping">Shipping</a></li>
+          <li>Doesn’t fit? Check the <a href="/returns">return policy</a> before you order.</li>
           <li><a href="${escapeHtml(whatsapp("Assalam o Alaikum. Here is a photo of my old part. Please check if this matches: " + item[1]))}">Not sure? Send us a photo of the old part</a></li>
         </ul>
       </div>
@@ -1168,7 +1197,7 @@ function product(query) {
           ),
         )
         .join("")}</div>`
-        : `<h2>Need another part?</h2><p>Send your vehicle details to our counter and we’ll check availability.</p><div class="row">${link("Browse all parts", "#categories", "dark")}</div>`
+        : `<h2>Need another part?</h2><p>Send your vehicle details to our counter and we’ll check availability.</p><div class="row">${link("Browse all parts", "/categories", "dark")}</div>`
     }</div>
   </div></section>
   <section class="band"><div class="shell fit-grid">
@@ -1181,11 +1210,11 @@ function product(query) {
       ],
       [
         "Can I pick up my order or have it delivered?",
-        'Ask about pickup in Lahore or request a delivery quote for your destination. See the <a href="#shipping">shipping and pickup page</a>.',
+        'Ask about pickup in Lahore or request a delivery quote for your destination. See the <a href="/shipping">shipping and pickup page</a>.',
       ],
       [
         "Can I return it if it does not fit?",
-        'Check the <a href="#returns">returns page</a> and confirm eligibility with the shop before ordering or installing the part.',
+        'Check the <a href="/returns">returns page</a> and confirm eligibility with the shop before ordering or installing the part.',
       ],
     ]
       .map(
@@ -1204,8 +1233,8 @@ function product(query) {
 function compare() {
   const group = makerGroup() ?? [];
   if (!group.length)
-    return `<div class="shell page">${crumbs("Compare")}${pageHead("Compare manufacturers", "No part has more than one manufacturer listed right now.")}${link("Browse parts", "#categories", "dark")}</div>`;
-  return `<div class="shell page">${crumbs(["All parts", "#categories"], "Compare")}
+    return `<div class="shell page">${crumbs("Compare")}${pageHead("Compare manufacturers", "No part has more than one manufacturer listed right now.")}${link("Browse parts", "/categories", "dark")}</div>`;
+  return `<div class="shell page">${crumbs(["All parts", "/categories"], "Compare")}
   ${pageHead("Compare " + escapeHtml(group[0][1]), "Compare the options before asking the shop to confirm the exact part number and fitment.")}
   <div class="table-wrap"><table>
     <thead><tr><th scope="col">Manufacturer</th><th scope="col">Part number</th><th scope="col">Stock</th><th scope="col">Price</th><th scope="col"><span class="sr-only">Cart</span></th></tr></thead>
@@ -1230,13 +1259,13 @@ function vehicles() {
         "Kia",
         "MG",
       ].includes(make);
-      return `<section class="vehicle-card"><a class="tile" href="#catalog?make=${encodeURIComponent(make)}" tabindex="-1" aria-hidden="true">${logo ? `<img class="logo" src="assets/brand-${make.toLowerCase()}.png" alt="" width="168" height="168">` : ""}</a>
-      <div><h2><a href="#catalog?make=${encodeURIComponent(make)}">${escapeHtml(make)}</a></h2>${models
+      return `<section class="vehicle-card"><a class="tile" href="/catalog?make=${encodeURIComponent(make)}" tabindex="-1" aria-hidden="true">${logo ? `<img class="logo" src="/assets/brand-${make.toLowerCase()}.png" alt="" width="168" height="168">` : ""}</a>
+      <div><h2><a href="/catalog?make=${encodeURIComponent(make)}">${escapeHtml(make)}</a></h2>${models
         .map((model) => {
           const count = items.filter(
             (item) => item[3] === make && item[4] === model,
           ).length;
-          return `<a class="price-row" href="#vehicle?make=${encodeURIComponent(make)}&amp;model=${encodeURIComponent(model)}"><span>${escapeHtml(modelLabels.get(model) ?? model)}</span><span>${count ? plural(count, "part") : "Ask the shop"}</span></a>`;
+          return `<a class="price-row" href="/vehicles/${slugOf(make)}/${slugOf(model)}"><span>${escapeHtml(modelLabels.get(model) ?? model)}</span><span>${count ? plural(count, "part") : "Ask the shop"}</span></a>`;
         })
         .join("")}</div></section>`;
     })
@@ -1248,7 +1277,7 @@ function vehicles() {
 // Cart, checkout and the order-received page.
 const moment = (title, text, actions, art) =>
   `<section class="spot moment"><div class="shell"><div><h1>${title}</h1><p>${text}</p><div class="row">${actions}</div></div>
-    <div aria-hidden="true"><img class="${art[1]}" src="assets/${art[0]}.webp" alt=""></div></div></section>`;
+    <div aria-hidden="true"><img class="${art[1]}" src="/assets/${art[0]}.webp" alt=""></div></div></section>`;
 const sumLine = (label, value) =>
   `<div class="sum-line"><span>${label}</span><span>${value}</span></div>`;
 const orderRow = (name, note, price, art) =>
@@ -1261,7 +1290,7 @@ const emptyCart = () =>
   moment(
     "Your cart is empty",
     "Choose a vehicle or search for a part to get started. You can also send us your mechanic’s list.",
-    link("Browse parts", "#categories") +
+    link("Browse parts", "/categories") +
       link(
         "Send a list",
         whatsapp("Assalam o Alaikum. Here is my parts list:"),
@@ -1306,7 +1335,7 @@ function cartView() {
   <aside class="summary" aria-label="Order summary">
     ${sumLine("Items", count)}${sumLine("Delivery", "Confirmed for your city")}
     <div class="sum-total"><span>Subtotal</span><strong>${pkr.format(orderTotal(lines))}</strong></div>
-    ${link("Review order", "#checkout", "red tall")}
+    ${link("Review order", "/checkout", "red tall")}
     <p>${samplePriceNote(lines)}Delivery charges and final prices need a shop quote. You pay nothing on this site.</p>
   </aside></div></div>`;
 }
@@ -1319,12 +1348,12 @@ const method = (value, title, note, checked) =>
 function checkoutView() {
   const lines = orderLines();
   if (!lines.length) return emptyCart();
-  return `<div class="shell page"><nav class="crumbs" aria-label="Breadcrumb"><a href="#cart">Back to your cart</a></nav>
+  return `<div class="shell page"><nav class="crumbs" aria-label="Breadcrumb"><a href="/cart">Back to your cart</a></nav>
   <div class="page-head"><h1>Review your order</h1></div>
   <form class="cart-grid checkout" data-filter="review-order" novalidate>
     <div class="cart-main">
       <fieldset><legend>Who is it for?</legend>
-        <p class="muted" data-identity><a href="#account?next=checkout">Sign in to save this order</a> or continue as a guest.</p>
+        <p class="muted" data-identity><a href="/account?next=checkout">Sign in to save this order</a> or continue as a guest.</p>
         <div class="field-row">${formField("Your name", "customer", 'type="text" autocomplete="name" maxlength="100"', "Please add your name.")}
         ${formField("Contact number", "phone", 'type="tel" autocomplete="tel" maxlength="40" placeholder="03XX XXXXXXX"', "Enter a valid phone number with 7 to 15 digits.")}</div></fieldset>
       <fieldset><legend>How should it reach you?</legend>
@@ -1336,7 +1365,7 @@ function checkoutView() {
       <fieldset><legend>Which car is it for?</legend>
         <div class="plate-row"><div>${formField("Vehicle details, optional", "vehicle", `type="text" maxlength="150" placeholder="Make, model, year and engine" value="${escapeHtml(sessionStorage.getItem("shop-vehicle") || "")}"`)}
           <p class="muted">The same model can use different parts depending on year, engine and trim. These details help us check the match.</p></div>
-          <img src="assets/part-plate.webp" alt="" width="900" height="699" loading="lazy"></div></fieldset>
+          <img src="/assets/part-plate.webp" alt="" width="900" height="699" loading="lazy"></div></fieldset>
     </div>
     <aside class="summary" aria-label="Order summary">
       ${lines.map(({ item, quantity }) => orderRow(item[1], [item[2], "Qty\u00a0" + quantity].filter(Boolean).join(" · "), pkr.format(unitPrice(item) * quantity), productPhoto(item))).join("")}
@@ -1344,7 +1373,7 @@ function checkoutView() {
       <div class="sum-total"><span>Subtotal</span><strong>${pkr.format(orderTotal(lines))}</strong></div>
       <button class="btn red tall">Send order request</button>
       <p class="order-status" role="alert" data-order-status></p>
-      <p>${samplePriceNote(lines)}The shop confirms the final price, delivery and payment with you before anything is packed. Before sending, review our <a href="#shipping" target="_blank" rel="noopener">Shipping</a>, <a href="#returns" target="_blank" rel="noopener">Return &amp; Refund</a>, <a href="#terms" target="_blank" rel="noopener">Terms</a> and <a href="#privacy" target="_blank" rel="noopener">Privacy</a> policies.</p>
+      <p>${samplePriceNote(lines)}The shop confirms the final price, delivery and payment with you before anything is packed. Before sending, review our <a href="/shipping" target="_blank" rel="noopener">Shipping</a>, <a href="/returns" target="_blank" rel="noopener">Return &amp; Refund</a>, <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy</a> policies.</p>
     </aside>
   </form></div>`;
 }
@@ -1353,14 +1382,14 @@ const requestMessage = (order) =>
 function receivedView() {
   const order = lastRequest();
   if (!order?.reference)
-    return `<div class="shell page">${pageHead("No recent order", "Track an order with its reference and the phone number you used at checkout.")}${link("Track an order", "#track", "dark")}</div>`;
+    return `<div class="shell page">${pageHead("No recent order", "Track an order with its reference and the phone number you used at checkout.")}${link("Track an order", "/track", "dark")}</div>`;
   const step = (number, title, text) =>
     `<li><span aria-hidden="true">${number}</span><div><strong>${title}</strong>${text}</div></li>`;
   return `${moment(
     "Order request received",
     `Keep this reference for follow-up: <strong class="reference">${escapeHtml(order.reference)}</strong>`,
     link("Ask about this request", whatsapp(requestMessage(order))) +
-      link("Track order", "#track", "ghost"),
+      link("Track order", "/track", "ghost"),
     ["part-parcel", "wide"],
   )}
   <div class="shell page received"><div><h2>What happens next</h2><ol class="steps">
@@ -1380,9 +1409,10 @@ function receipt() {
     <p>${escapeHtml(order.destination)} · Parts subtotal ${pkr.format(order.total)}</p></div>${link("Ask about this request", whatsapp(requestMessage(order)), "dark")}</section>`;
 }
 function account() {
-  const tracking = location.hash.startsWith("#track");
+  const [current] = currentRoute();
+  const tracking = current === "track";
   const title = tracking ? "Track your order" : "My account";
-  return `<div class="shell page">${crumbs(title)}${pageHead(title)}${/^#(account|track)/.test(location.hash) ? receipt() : ""}
+  return `<div class="shell page">${crumbs(title)}${pageHead(title)}${["account", "track"].includes(current) ? receipt() : ""}
     <div class="customer-grid" data-account><p role="status">Loading account…</p></div></div>`;
 }
 
@@ -1401,10 +1431,10 @@ function blogs(query = new URLSearchParams()) {
   const [lead, ...rest] = list;
   return `<div class="shell page">
     <div class="page-head"><div><h1>Auto parts guides &amp; advice</h1><p class="lede">Compare replacement parts and know what to check before you order.</p></div>
-    <nav class="chips" aria-label="Guide topics">${topics.map((topic, index) => `<a href="${index ? "#blogs?topic=" + encodeURIComponent(topic) : "#blogs"}"${topic === selected ? ' aria-current="page"' : ""}>${escapeHtml(topic)}</a>`).join("")}</nav></div>
+    <nav class="chips" aria-label="Guide topics">${topics.map((topic, index) => `<a href="${index ? "/blog?topic=" + encodeURIComponent(topic) : "/blog"}"${topic === selected ? ' aria-current="page"' : ""}>${escapeHtml(topic)}</a>`).join("")}</nav></div>
     ${
       lead
-        ? `<a class="lead-guide spot" href="#article?id=${encodeURIComponent(lead.id)}"><span class="lead-photo">${picture([lead.image, 1440, 960])}</span>
+        ? `<a class="lead-guide spot" href="/blog/${encodeURIComponent(lead.id)}"><span class="lead-photo">${picture([lead.image, 1440, 960])}</span>
       <span><span class="topic">${escapeHtml(lead.topic)}</span><h2>${escapeHtml(lead.title)}</h2><span class="lead-text">${escapeHtml(lead.intro)}</span><span class="more">Read the guide</span></span></a>`
         : ""
     }
@@ -1424,11 +1454,11 @@ function blogArticle(query) {
     items.filter((item) => category && item[5] === category),
   ).slice(0, 3);
   const others = articles.filter((entry) => entry !== article).slice(0, 3);
-  return `<div class="shell page">${crumbs(["Blog", "#blogs"], article.title)}
+  return `<div class="shell page">${crumbs(["Blog", "/blog"], article.title)}
     <h1 class="article-title">${escapeHtml(article.title)}</h1><p class="lede">${escapeHtml(article.intro)}</p>
     <figure class="tile article-photo ${photoClass(article.image)}-frame">${picture([article.image, 1440, 960])}</figure>
     <div class="article-grid"><article class="article-body"><h2>What to check</h2><ol>${article.body.map((step) => `<li>${escapeHtml(step)}</li>`).join("")}</ol>
-      <div class="row">${link("Shop parts", category ? categoryHref(category) : "#categories")}${link("Contact us", "#contact", "outline")}</div></article>
+      <div class="row">${link("Shop parts", category ? categoryHref(category) : "/categories")}${link("Contact us", "/contact", "outline")}</div></article>
       <aside class="article-aside"><h2>${category ? escapeHtml(departmentName(category)) + " in our catalog" : "Need help with a number?"}</h2>
         ${
           picks.length
@@ -1440,16 +1470,16 @@ function blogArticle(query) {
                 .join("") + link("See all", categoryHref(category), "dark wide")
             : `<p>Send a clear photo of the part or its box. Our counter can help you confirm the match.</p>${link("Send a photo", whatsapp("Assalam o Alaikum. Please check this part number:"), "red wide")}`
         }</aside></div></div>
-    ${others.length ? `<section class="band ground"><div class="shell"><div class="section-head"><h2>Read next</h2><a href="#blogs">All guides</a></div><div class="guide-grid">${others.map((entry) => guideCard(entry)).join("")}</div></div></section>` : ""}`;
+    ${others.length ? `<section class="band ground"><div class="shell"><div class="section-head"><h2>Read next</h2><a href="/blog">All guides</a></div><div class="guide-grid">${others.map((entry) => guideCard(entry)).join("")}</div></div></section>` : ""}`;
 }
 const story = (image, title, text) =>
-  `<div class="story"><div class="tile"><img class="render" src="assets/${image}.webp" alt="" loading="lazy"></div><div><h3>${title}</h3><p>${text}</p></div></div>`;
+  `<div class="story"><div class="tile"><img class="render" src="/assets/${image}.webp" alt="" loading="lazy"></div><div><h3>${title}</h3><p>${text}</p></div></div>`;
 function about() {
   return `<section class="spot about-hero"><div class="shell"><div>
       <p class="topic">Butt Brothers · Sabzazar, Lahore</p><h1>Suzuki Auto Centre</h1>
       <p>We’re an independent auto parts shop serving car owners, mechanics and workshops. Our catalog covers brakes, bearings, spark plugs, engine oils and other replacement parts for Suzuki and other makes.</p>
-      <div class="row">${link("Browse parts", "#categories")}${link("Visit the shop", "#contact", "ghost")}</div></div>
-      <img src="assets/part-caliper.webp" alt="A red front brake caliper" width="880" height="538"></div></section>
+      <div class="row">${link("Browse parts", "/categories")}${link("Visit the shop", "/contact", "ghost")}</div></div>
+      <img src="/assets/part-caliper.webp" alt="A red front brake caliper" width="880" height="538"></div></section>
     <section class="band"><div class="shell">
       <h2 class="narrow">Help finding the right part</h2>
       <p class="lede">Start with your vehicle details or the part number. Our parts counter can help you confirm fitment, price and stock before you order.</p>
@@ -1458,10 +1488,10 @@ function about() {
         ${story("part-wear", "Part identification", "Share the original part number or a clear photo of the part and its label.")}
         ${story("part-parcel", "Pickup or delivery", "Ask us to confirm availability for Lahore pickup or quote delivery to your destination.")}
       </div></div></section>
-    <section class="photo-band"><img src="assets/replacement-parts-banner.webp" alt="Assortment of replacement automotive parts" width="1440" height="960" loading="lazy"><p class="shell">Illustrative parts photography</p></section>
+    <section class="photo-band"><img src="/assets/replacement-parts-banner.webp" alt="Assortment of replacement automotive parts" width="1440" height="960" loading="lazy"><p class="shell">Illustrative parts photography</p></section>
     <section class="band ground"><div class="shell"><h2>Visit our Lahore parts counter</h2>
       <div class="visit-grid">
-        <div><h3>Address</h3><address>Near Bijli Ghar, Sabzazar<br>Multan Road, Lahore, Pakistan</address><a href="#contact">Contact &amp; directions</a></div>
+        <div><h3>Address</h3><address>Near Bijli Ghar, Sabzazar<br>Multan Road, Lahore, Pakistan</address><a href="/contact">Contact &amp; directions</a></div>
         <div><h3>Call us</h3><p><a href="${phoneLink}">${phoneLabel}</a></p><span class="muted">Price, stock and fitment help</span></div>
         <div><h3>WhatsApp</h3><p><a href="${whatsapp()}">Message the shop</a></p><span class="muted">Send a photo of the part, its box or your list</span></div>
       </div></div></section>`;
@@ -1483,12 +1513,12 @@ function contact() {
         <iframe title="Suzuki Auto Centre location on Google Maps" src="https://maps.google.com/maps?q=${place}&amp;output=embed" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
         ${link("Get directions", "https://www.google.com/maps/dir/?api=1&destination=" + place, "dark")}</section>
     </div></div>
-    <section class="band ground"><div class="shell inquiry-grid"><div><h2>Send an inquiry</h2><p class="lede">For a parts inquiry, include your vehicle make, model and year. Include the original part number or a clear description if you have one.</p><p><a href="#fitment">Fitment help</a></p></div>
+    <section class="band ground"><div class="shell inquiry-grid"><div><h2>Send an inquiry</h2><p class="lede">For a parts inquiry, include your vehicle make, model and year. Include the original part number or a clear description if you have one.</p><p><a href="/fitment">Fitment help</a></p></div>
       <form data-filter="contact-query" method="post" action="/api/contact">
         <div class="field-row"><div class="field"><label for="inquiry-name">Name</label><input id="inquiry-name" name="name" autocomplete="name" maxlength="100" required></div>
         <div class="field"><label for="inquiry-email">Email</label><input id="inquiry-email" name="email" type="email" autocomplete="email" maxlength="254" required></div></div>
         <div class="field"><label for="inquiry-message">Message</label><textarea id="inquiry-message" name="message" rows="6" minlength="10" maxlength="3000" required></textarea></div>
-        <p class="muted">The shop uses your contact details and message to answer your enquiry. <a href="#privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
+        <p class="muted">The shop uses your contact details and message to answer your enquiry. <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
         <button class="btn red">Send inquiry</button><p class="form-status" role="status" data-contact-status></p></form>
     </div></section>`;
 }
@@ -1497,7 +1527,7 @@ function faq() {
     <div class="questions wide">${[
       [
         "How do I find a part for my car?",
-        'Search by name or <a href="#vehicles">choose your vehicle make and model</a>. Share the year with the shop to confirm fitment.',
+        'Search by name or <a href="/vehicles">choose your vehicle make and model</a>. Share the year with the shop to confirm fitment.',
       ],
       [
         "Can I confirm price and stock before visiting?",
@@ -1505,7 +1535,7 @@ function faq() {
       ],
       [
         "How do I check delivery and returns?",
-        'Read the <a href="#shipping">shipping policy</a> and <a href="#returns">return policy</a>. Share your city and part number for a delivery quote.',
+        'Read the <a href="/shipping">shipping policy</a> and <a href="/returns">return policy</a>. Share your city and part number for a delivery quote.',
       ],
     ]
       .map(
@@ -1532,7 +1562,7 @@ function inquiry(query) {
   const message = `Assalam o Alaikum, please confirm the price, availability and fitment for ${subject}. My vehicle model and year are:`;
   return `<div class="shell page">${crumbs("Product inquiry")}${pageHead("Product inquiry", "Review the details you would share with the shop.")}
     <div class="message-box"><p>${escapeHtml(message)}</p>${link("Ask on WhatsApp", whatsapp(message))}</div>
-    <p class="muted">Include your vehicle make, model and year. Add the part number or a clear photo when available. <a href="#fitment">Fitment help</a></p></div>`;
+    <p class="muted">Include your vehicle make, model and year. Add the part number or a clear photo when available. <a href="/fitment">Fitment help</a></p></div>`;
 }
 
 function returnsHelper() {
@@ -1555,7 +1585,7 @@ const shippingFeature = () =>
   `<div class="shipping-feature"><div>
       <div><h2>Collect in Lahore</h2><p>Near Bijli Ghar, Sabzazar, Multan Road. Wait for confirmation that the part is ready.</p></div>
       <div><h2>Delivery to your city</h2><p>Send the part number, quantity and city for a quote that includes carriage.</p>${link("Get a delivery quote", whatsapp("Assalam o Alaikum. Please quote delivery. Part, quantity and city:"))}</div>
-    </div><div class="tile" aria-hidden="true"><img class="render" src="assets/part-parcel.webp" alt="" width="900" height="695"></div></div>`;
+    </div><div class="tile" aria-hidden="true"><img class="render" src="/assets/part-parcel.webp" alt="" width="900" height="695"></div></div>`;
 function policy(key) {
   const [title, intro, topics] = policies[key];
   const anchor = (index) => "topic-" + (index + 1);
@@ -1566,7 +1596,7 @@ function policy(key) {
         ? returnsHelper()
         : "";
   return `<div class="policy-head"><div class="shell">
-      <nav class="chips light" aria-label="Policies">${policyTabs.map(([code, label]) => `<a href="#${code}"${code === key ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
+      <nav class="chips light" aria-label="Policies">${policyTabs.map(([code, label]) => `<a href="/${code}"${code === key ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
       <h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(intro)}</p></div></div>
     <div class="shell page policy-page">${feature}
       <div class="policy-grid"><nav aria-label="On this page">${topics.map(([heading], index) => `<button type="button" data-scroll-to="${anchor(index)}">${escapeHtml(heading)}</button>`).join("")}</nav>
@@ -1585,7 +1615,7 @@ function policy(key) {
 }
 
 const missing = () =>
-  `<div class="shell page">${pageHead("Page not found", "The page or product you were looking for could not be found.")}<div class="row">${link("Back to homepage", "#home")}${link("Browse catalog", "#catalog", "outline")}</div></div>`;
+  `<div class="shell page">${pageHead("Page not found", "The page or product you were looking for could not be found.")}<div class="row">${link("Back to homepage", "/")}${link("Browse catalog", "/catalog", "outline")}</div></div>`;
 const accountRoutes = [
   "account",
   "register",
@@ -1595,9 +1625,99 @@ const accountRoutes = [
   "verify",
   "resend",
 ];
+// The page and its details, read from the address.
 function currentRoute() {
-  const [key = "", raw = ""] = location.hash.slice(1).split("?", 2);
-  return [key || "home", new URLSearchParams(raw)];
+  const [section = "home", first, second] = location.pathname
+    .split("/")
+    .filter(Boolean)
+    .map(readPart);
+  const query = new URLSearchParams(location.search);
+  if (first === undefined)
+    return [section === "blog" ? "blogs" : section, query];
+  if (section === "product" && second === undefined) {
+    query.set("id", findProduct(first)?.[0] ?? first);
+    return ["product", query];
+  }
+  if (section === "blog" && second === undefined) {
+    query.set("id", first);
+    return ["article", query];
+  }
+  if (section === "category" && second === undefined) {
+    const name = findCategory(first);
+    query.set("category", name);
+    return [name ? "category" : "missing", query];
+  }
+  if (section === "vehicles" && second !== undefined) {
+    const make = findSlug(Object.keys(makes), first);
+    const model = findSlug(makes[make] ?? [], second);
+    query.set("make", make);
+    query.set("model", model);
+    return [model ? "vehicle" : "missing", query];
+  }
+  return ["missing", query];
+}
+const isShopPage = (url) =>
+  url.origin === location.origin && !url.pathname.startsWith("/api/");
+// Links from before each page had its own address: "/#product?id=acer".
+function newAddress(hash, search = "") {
+  const [key, raw = ""] = hash.slice(1).split("?", 2);
+  const query = new URLSearchParams(raw);
+  for (const [name, value] of new URLSearchParams(search))
+    if (!query.has(name)) query.set(name, value);
+  const take = (name) => {
+    const value = query.get(name) ?? "";
+    query.delete(name);
+    return value;
+  };
+  let path = "/" + key;
+  let secret = "";
+  if (key === "home") path = "/";
+  else if (key === "admin") path = "/account";
+  else if (key === "vehicle-finder") path = "/vehicles";
+  else if (key === "blogs") path = "/blog";
+  else if (key === "article") path = "/blog/" + encodeURIComponent(take("id"));
+  else if (key === "product")
+    path = "/product/" + encodeURIComponent(take("slug") || take("id"));
+  else if (key === "category")
+    path = "/category/" + slugOf(take("category") || "Brake Pads");
+  else if (key === "vehicle")
+    path =
+      "/vehicles/" +
+      slugOf(take("make") || "Suzuki") +
+      "/" +
+      slugOf(take("model") || "Wagon R");
+  else if (!Object.hasOwn(routes, key)) return "";
+  // One-time codes stay after the "#", which browsers never send to a server.
+  else if (query.has("token")) secret = "#token=" + take("token");
+  return path + (query.size ? "?" + query : "") + secret;
+}
+const bannerHref = (href) =>
+  href.startsWith("#") ? newAddress(href) || "/catalog" : href;
+function followOldLink() {
+  const params = new URLSearchParams(location.search);
+  const view = params.get("view");
+  params.delete("view");
+  let address = "";
+  if (location.pathname === "/" && location.hash)
+    address = newAddress(location.hash);
+  else if (location.pathname === "/" && view)
+    address = newAddress("#" + view, params);
+  if (address) history.replaceState(null, "", address);
+  return Boolean(address);
+}
+// Once the catalog is here, a product or category gets its full name in the address.
+function tidyAddress() {
+  const [current, query] = currentRoute();
+  const item =
+    current === "product" &&
+    items.find((entry) => entry[0] === query.get("id"));
+  const path = item
+    ? productHref(item)
+    : current === "category"
+      ? categoryHref(query.get("category"))
+      : "";
+  if (path && path !== location.pathname)
+    history.replaceState(null, "", path + location.search);
 }
 const routes = {
   home,
@@ -1618,17 +1738,12 @@ const routes = {
   faq,
   fitment,
   inquiry,
-  empty: () => `<div class="shell page">${emptyState()}</div>`,
 };
 for (const code of Object.keys(policies)) routes[code] = () => policy(code);
 for (const code of accountRoutes) routes[code] = account;
 
 function render() {
   const [current, query] = currentRoute();
-  if (current === "admin") {
-    location.replace("#account");
-    return;
-  }
   page.innerHTML = Object.hasOwn(routes, current)
     ? routes[current](query)
     : missing();
@@ -1643,7 +1758,7 @@ function render() {
   window.shopCustomer.loadAccount();
   window.shopCustomer.checkoutIdentity();
   for (const entry of document.querySelectorAll(".site-header a")) {
-    if (entry.hash === "#" + current)
+    if (isShopPage(entry) && entry.pathname === location.pathname)
       entry.setAttribute("aria-current", "page");
     else entry.removeAttribute("aria-current");
   }
@@ -1880,7 +1995,7 @@ async function sendOrder(form) {
       }),
     );
     saveCart({});
-    location.hash = "received";
+    navigate("/received");
   } catch (error) {
     status.textContent = error.message;
     button.disabled = false;
@@ -1892,7 +2007,7 @@ function addToCart(form) {
   if (!Number.isInteger(quantity) || quantity < 1) return;
   if (quantity > stockQuantity(id)) return;
   setQuantity(id, (getCart()[id] || 0) + quantity);
-  location.hash = "cart";
+  navigate("/cart");
 }
 function openCatalog(form) {
   const params = new URLSearchParams();
@@ -1906,7 +2021,7 @@ function openCatalog(form) {
         .filter(Boolean)
         .join(" "),
     );
-  location.hash = catalogUrl(Object.fromEntries(params)).slice(1);
+  navigate(catalogUrl(Object.fromEntries(params)));
 }
 document.addEventListener("submit", (event) => {
   const form = event.target;
@@ -1969,7 +2084,29 @@ page.addEventListener("change", (event) => {
 });
 
 let lastRoute = "";
-window.addEventListener("hashchange", () => {
+function navigate(address) {
+  const here = location.pathname + location.search + location.hash;
+  if (address === here) return;
+  history.pushState(null, "", address);
+  showPage();
+}
+document.addEventListener("click", (event) => {
+  const anchor = event.target.closest?.("a[href]");
+  if (!anchor || event.defaultPrevented || event.button) return;
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  if (anchor.target || !isShopPage(anchor)) return;
+  event.preventDefault();
+  const address = anchor.pathname + anchor.search + anchor.hash;
+  if (address === location.pathname + location.search + location.hash)
+    window.scrollTo(0, 0);
+  else navigate(address);
+});
+window.addEventListener("popstate", () => {
+  const moved = followOldLink();
+  tidyAddress();
+  showPage(!moved);
+});
+function showPage(returning = false) {
   const [current] = currentRoute();
   const lists = ["catalog", "category", "vehicle"];
   const field = document.activeElement;
@@ -1988,11 +2125,12 @@ window.addEventListener("hashchange", () => {
       ?.focus({ preventScroll: true });
   } else {
     render();
-    window.scrollTo(0, 0);
+    // Going back returns to where you were; a new page starts at the top.
+    if (!returning) window.scrollTo(0, 0);
     page.focus({ preventScroll: true });
   }
   lastRoute = current;
-});
+}
 
 function applyShopData({
   products,
@@ -2053,6 +2191,7 @@ function applyShopData({
       entry.category,
     ]),
   );
+  nameProducts();
   articles.splice(
     0,
     articles.length,
@@ -2070,6 +2209,7 @@ async function loadShop() {
     if (!response.ok) throw new Error("Shop data is currently unavailable.");
     applyShopData(await response.json());
     loaded = true;
+    tidyAddress();
   } catch {
     // Accounts and policies still work without the catalog.
   }
@@ -2088,4 +2228,5 @@ async function loadShop() {
     .querySelector("[data-retry]")
     .addEventListener("click", loadShop, { once: true });
 }
+followOldLink();
 loadShop();

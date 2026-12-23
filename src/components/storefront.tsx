@@ -76,10 +76,10 @@ export function Footer() {
         <p>{shop.address}</p>
         <Link href="/shop">Shop parts</Link>
         <Link href="/contact">Contact & directions</Link>
-        <Link href="/#shipping">Shipping Policy</Link>
-        <Link href="/#returns">Return &amp; Refund Policy</Link>
-        <Link href="/#terms">Terms &amp; Conditions</Link>
-        <Link href="/#privacy">Privacy Policy</Link>
+        <Link href="/shipping">Shipping Policy</Link>
+        <Link href="/returns">Return &amp; Refund Policy</Link>
+        <Link href="/terms">Terms &amp; Conditions</Link>
+        <Link href="/privacy">Privacy Policy</Link>
       </div>
     </footer>
   );

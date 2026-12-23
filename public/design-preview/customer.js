@@ -54,7 +54,9 @@
   }
 
   const accountSuffix = () =>
-    location.hash.includes("next=checkout") ? "?next=checkout" : "";
+    new URLSearchParams(location.search).get("next") === "checkout"
+      ? "?next=checkout"
+      : "";
 
   function emailPanel(action) {
     const suffix = accountSuffix();
@@ -89,8 +91,8 @@
       <button class="btn red">${reset ? "Save new password" : verify ? "Verify email" : action === "forgot" ? "Send reset link" : "Send verification link"}</button>
       <div role="status"></div>
     </form>
-    <div class="account-links"><a href="#account${suffix}">Back to sign in</a>
-    ${reset || verify ? `<a href="#${reset ? "forgot" : "resend"}${suffix}">Request a new link</a>` : ""}</div>
+    <div class="account-links"><a href="/account${suffix}">Back to sign in</a>
+    ${reset || verify ? `<a href="/${reset ? "forgot" : "resend"}${suffix}">Request a new link</a>` : ""}</div>
   </section>`;
   }
 
@@ -103,25 +105,25 @@
       ${register ? '<label>Full name<input name="name" required autocomplete="name" maxlength="100"></label>' : ""}
       <label>Email address<input name="email" type="email" autocomplete="username" required></label>
       <label>Password<input name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="${register ? 10 : 1}" maxlength="128" required></label>
-      ${register ? "<small>Use at least 10 characters. Verify your email before signing in.</small>" : `<a href="#forgot${accountSuffix()}">Forgot password?</a>`}
+      ${register ? "<small>Use at least 10 characters. Verify your email before signing in.</small>" : `<a href="/forgot${accountSuffix()}">Forgot password?</a>`}
       <button class="btn red">${register ? "Create account" : "Sign in"}</button>
       <div role="status"></div>
     </form>
-    <div class="account-links"><a href="#${link}${checkout ? "?next=checkout" : ""}">${register ? "Already registered? Sign in" : "New customer? Create an account"}</a>
-    <a href="#resend${accountSuffix()}">Resend verification email</a></div>
+    <div class="account-links"><a href="/${link}${checkout ? "?next=checkout" : ""}">${register ? "Already registered? Sign in" : "New customer? Create an account"}</a>
+    <a href="/resend${accountSuffix()}">Resend verification email</a></div>
   </section>`;
   }
 
   async function loadAccount() {
     const root = document.querySelector("[data-account]");
     if (!root) return;
-    const route = location.hash.slice(1).split("?")[0];
+    const [route] = currentRoute();
     if (["forgot", "reset", "verify", "resend"].includes(route)) {
       root.classList.add("email-flow");
       root.innerHTML = emailPanel(route);
       return;
     }
-    const checkout = location.hash.includes("next=checkout");
+    const checkout = Boolean(accountSuffix());
     try {
       const customer = await customerRequest("account");
       if (!root.isConnected) return;
@@ -132,15 +134,14 @@
         ? `<section class="customer-panel">
       <div class="ticket-head"><h2>${escapeHtml(customer.name)}</h2><form data-customer="logout"><button class="btn outline small">Sign out</button><div role="status"></div></form></div>
       <p>${escapeHtml(customer.email)}</p>
-      <h3>Your orders</h3>${orders || '<p>Your first order will appear here.</p><a href="#catalog">Browse parts</a>'}
+      <h3>Your orders</h3>${orders || '<p>Your first order will appear here.</p><a href="/catalog">Browse parts</a>'}
     </section>`
-        : loginPanel(location.hash.startsWith("#register"), checkout);
-      root.innerHTML = location.hash.startsWith("#track")
-        ? trackingForm() + history
-        : history + trackingForm();
+        : loginPanel(route === "register", checkout);
+      root.innerHTML =
+        route === "track" ? trackingForm() + history : history + trackingForm();
     } catch {
       root.innerHTML =
-        '<p role="alert">Accounts are temporarily unavailable. <a href="#contact">Contact the shop</a></p>';
+        '<p role="alert">Accounts are temporarily unavailable. <a href="/contact">Contact the shop</a></p>';
     }
   }
 
@@ -164,9 +165,7 @@
       }
       delete data.confirm;
       if (action === "reset" || action === "verify") {
-        data.token = new URLSearchParams(location.hash.split("?")[1]).get(
-          "token",
-        );
+        data.token = new URLSearchParams(location.hash.slice(1)).get("token");
       }
       const result = await customerRequest(action, data);
       if (!form.isConnected) return;
@@ -178,18 +177,18 @@
         form.closest("section").innerHTML = `<h2>Check your email</h2>
         <p role="status">${result.preview ? "Local test mode · Check the latest matching message in cms/data/mail-preview." : message}</p>
         <p>Allow a minute before requesting another link.</p>
-        <div class="account-links"><a href="#account${suffix}">Sign in</a>
+        <div class="account-links"><a href="/account${suffix}">Sign in</a>
         <button type="button" class="text-button" data-new-link>Request another link</button></div>`;
         const retry = page.querySelector("[data-new-link]");
         retry.onclick = () => {
-          const target = "#" + (forgot ? "forgot" : "resend") + suffix;
-          if (location.hash === target) render();
-          else location.hash = target;
+          const target = "/" + (forgot ? "forgot" : "resend") + suffix;
+          if (location.pathname + location.search === target) render();
+          else navigate(target);
         };
         return;
       }
       if (result.completed) {
-        history.replaceState(null, "", "#account" + suffix);
+        history.replaceState(null, "", "/account" + suffix);
         if (action === "reset") sessionStorage.removeItem(requestKey);
         form.closest("section").innerHTML =
           `<h2>${action === "reset" ? "Password updated" : "Email verified"}</h2>
@@ -204,10 +203,9 @@
       }
       sessionStorage.removeItem(requestKey);
       if (!form.isConnected) return;
-      if (location.hash.includes("next=checkout") && action !== "logout")
-        location.hash = "checkout";
-      else if (location.hash === "#account") render();
-      else location.hash = "account";
+      if (accountSuffix() && action !== "logout") navigate("/checkout");
+      else if (location.pathname + location.search === "/account") render();
+      else navigate("/account");
     } catch (error) {
       status.textContent = error.message;
     } finally {

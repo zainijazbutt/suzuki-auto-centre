@@ -43,7 +43,7 @@ export default buildConfig({
   {slug:'blogs',admin:{useAsTitle:'title'},access:publicContent,fields:[key,text('title',true),text('topic',true),text('intro',true),photo(),{name:'body',type:'textarea',required:true}]},
   {slug:'departments',labels:{singular:'Category',plural:'Categories'},admin:{useAsTitle:'label'},access:publicContent,fields:[key,{...text('name',true),unique:true},text('label',true),photo()]},
   {slug:'policies',admin:{useAsTitle:'title'},access:publicContent,fields:[key,text('title',true),text('intro',true),{name:'sections',type:'array',fields:[text('heading',true),{name:'body',type:'textarea',required:true}]}]},
-  {slug:'banners',admin:{useAsTitle:'title'},access:publicContent,fields:[key,text('label',true),text('title',true),text('text',true),text('action',true),{...text('href',true),validate:v=>/^#[a-z][a-zA-Z0-9?=&%+-]*$/.test(v)||'Use a shop section link.'},photo()]},
+  {slug:'banners',admin:{useAsTitle:'title'},access:publicContent,fields:[key,text('label',true),text('title',true),text('text',true),text('action',true),{...text('href',true),validate:v=>/^(#[a-z]|\/(?!\/))[a-zA-Z0-9/?=&%+-]*$/.test(v)||'Use a shop page address, such as /catalog.'},photo()]},
   {
     slug: 'inquiries',
     access: privateAccess,

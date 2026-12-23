@@ -17,8 +17,9 @@ function settings() {
 }
 
 async function deliver(email, purpose, token, checkout, config) {
-  const link = new URL('/',config.origin)
-  link.hash = purpose + '?token=' + token + (checkout ? '&next=checkout' : '')
+  const link = new URL('/' + purpose,config.origin)
+  if (checkout) link.search = 'next=checkout'
+  link.hash = 'token=' + token
   const title = purpose === 'verify' ? 'Verify your email' : 'Reset your password'
   const expiry = purpose === 'verify' ? '24 hours' : '30 minutes'
   const subject = title + ' · Suzuki Auto Centre'
