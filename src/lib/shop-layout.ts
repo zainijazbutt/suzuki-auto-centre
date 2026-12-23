@@ -64,8 +64,8 @@ const search =
 
 const tools = () => `<div class="tools">
     <a class="tool car-button" href="/vehicles" data-choose-car aria-label="My car. Choose your make and model">${carIcon}<span>My car</span></a>
-    <a class="tool account-link" href="/account">${icons.account}<span>Account</span></a>
-    <a class="tool cart-link" href="/cart">${icons.cart}<span>Cart</span><b data-cart-count hidden>0</b></a>
+    <a class="tool account-link" href="/account" aria-label="Account">${icons.account}<span>Account</span></a>
+    <a class="tool cart-link" href="/cart" aria-label="Cart">${icons.cart}<span>Cart</span><b data-cart-count hidden>0</b></a>
     <button type="button" class="tool menu-button" aria-label="Menu" aria-expanded="false" aria-controls="site-menu"><i></i></button>
   </div>`;
 

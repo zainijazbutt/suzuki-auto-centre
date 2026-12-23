@@ -96,6 +96,10 @@ function updateCartCount() {
   const badge = document.querySelector("[data-cart-count]");
   badge.textContent = String(count);
   badge.hidden = !count;
+  badge.parentElement.setAttribute(
+    "aria-label",
+    count ? `Cart, ${plural(count, "item")}` : "Cart",
+  );
   for (const box of page.querySelectorAll("[data-adder]")) {
     const id = box.dataset.adder;
     const quantity = cart[id] || 0;
